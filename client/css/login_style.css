@@ -1,0 +1,254 @@
+/* Load after landing_style.css. Reuses its colors, nav, grid-paper hero, checker strip and footer. */
+button.btn {
+    font: inherit;
+    font-weight: 700;
+    line-height: 1.3;
+    cursor: pointer
+}
+
+/* login page: a ticket on grid paper */
+.login-page {
+    padding: 3.5rem 0 4rem
+}
+
+.pass {
+    max-width: 620px;
+    margin-inline: auto
+}
+
+.tix {
+    --pad: 14px;
+    --stub: 112px;
+    --gap: 24px;
+    --cut: calc(100% - var(--pad) - var(--stub) - var(--gap) / 2);
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr var(--stub);
+    gap: var(--gap);
+    padding: var(--pad);
+    background: var(--ink);
+    border-radius: 20px;
+    /* notches on both side edges and at the top and bottom of the tear line */
+    -webkit-mask-image: radial-gradient(circle 14px at var(--cut) 0, transparent 13px, #000 13.5px),
+        radial-gradient(circle 14px at var(--cut) 100%, transparent 13px, #000 13.5px),
+        radial-gradient(circle 8px at 0 14px, transparent 7px, #000 7.5px),
+        radial-gradient(circle 8px at 100% 14px, transparent 7px, #000 7.5px);
+    -webkit-mask-size: 100% 100%, 100% 100%, 100% 28px, 100% 28px;
+    -webkit-mask-repeat: no-repeat, no-repeat, repeat-y, repeat-y;
+    -webkit-mask-composite: source-in, source-in, source-in;
+    mask-image: radial-gradient(circle 14px at var(--cut) 0, transparent 13px, #000 13.5px),
+        radial-gradient(circle 14px at var(--cut) 100%, transparent 13px, #000 13.5px),
+        radial-gradient(circle 8px at 0 14px, transparent 7px, #000 7.5px),
+        radial-gradient(circle 8px at 100% 14px, transparent 7px, #000 7.5px);
+    mask-size: 100% 100%, 100% 100%, 100% 28px, 100% 28px;
+    mask-repeat: no-repeat, no-repeat, repeat-y, repeat-y;
+    mask-composite: intersect, intersect, intersect
+}
+
+.tix::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--pad) + 24px);
+    bottom: calc(var(--pad) + 24px);
+    left: var(--cut);
+    border-left: 3px dashed var(--paper)
+}
+
+.tix-main {
+    background: var(--paper);
+    border-radius: 16px;
+    padding: 1.6rem 1.8rem 1.3rem
+}
+
+.tix-main h2 {
+    font-size: 2rem;
+    margin-bottom: .7rem
+}
+
+.tix-main h2::after {
+    content: "";
+    display: block;
+    width: 48px;
+    height: 4px;
+    background: var(--pist);
+    margin-top: .5rem
+}
+
+.tix-main p.sub {
+    margin: 0 0 1rem;
+    font-size: .95rem
+}
+
+.tix-stub {
+    background: var(--paper);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.4rem;
+    padding: 1rem .7rem
+}
+
+.stars {
+    display: grid;
+    gap: .7rem
+}
+
+.star {
+    width: 20px;
+    height: 20px;
+    background: var(--denim);
+    clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)
+}
+
+.barcode {
+    width: 100%;
+    height: 100px;
+    background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 5px, var(--ink) 5px 6px, transparent 6px 8px, var(--ink) 8px 11px, transparent 11px 13px, var(--ink) 13px 14px, transparent 14px 17px)
+}
+
+.stub-text {
+    font-size: .8rem;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.3
+}
+
+.demo {
+    background: var(--pist);
+    border: 2px solid var(--ink);
+    border-radius: 16px;
+    padding: .55rem .85rem;
+    font-size: .85rem;
+    margin-bottom: 1.1rem
+}
+
+.demo p {
+    margin: 0
+}
+
+.field {
+    margin: 0 0 .85rem
+}
+
+.field label {
+    display: block;
+    font-weight: 700;
+    margin-bottom: .35rem
+}
+
+.field input,
+.field select {
+    width: 100%;
+    padding: .6em .9em;
+    font: inherit;
+    color: var(--ink);
+    background: var(--pist);
+    border: 2px solid var(--ink);
+    border-radius: 14px
+}
+
+.field select {
+    appearance: auto
+}
+
+.field .hint {
+    font-size: .82rem;
+    margin: .3rem 0 0;
+    max-width: none
+}
+
+.field.bad input {
+    border-width: 4px;
+    background: var(--tint)
+}
+
+.error {
+    display: none;
+    margin-bottom: 1.1rem;
+    padding: .8rem 1rem;
+    border-radius: 14px;
+    background: var(--ink);
+    color: var(--frost);
+    font-weight: 700
+}
+
+.error ul {
+    margin: .3rem 0 0;
+    padding-left: 1.2rem;
+    font-weight: 500
+}
+
+.error.show {
+    display: block
+}
+
+.error:focus-visible {
+    outline-color: var(--denim)
+}
+
+.tix-main .btn-main {
+    width: 100%;
+    text-align: center;
+    margin-top: .4rem
+}
+
+.back {
+    text-align: center;
+    margin: 1rem 0 0;
+    max-width: none;
+    font-size: .95rem
+}
+
+/* narrow screens: drop the stub, keep the notched edges */
+@media (max-width:720px) {
+    .login-page {
+        padding: 3rem 0 3.5rem
+    }
+
+    .tix {
+        grid-template-columns: 1fr;
+        --gap: 0px;
+        -webkit-mask-image: radial-gradient(circle 8px at 0 14px, transparent 7px, #000 7.5px), radial-gradient(circle 8px at 100% 14px, transparent 7px, #000 7.5px);
+        -webkit-mask-size: 100% 28px, 100% 28px;
+        -webkit-mask-repeat: repeat-y, repeat-y;
+        -webkit-mask-composite: source-in;
+        mask-image: radial-gradient(circle 8px at 0 14px, transparent 7px, #000 7.5px), radial-gradient(circle 8px at 100% 14px, transparent 7px, #000 7.5px);
+        mask-size: 100% 28px, 100% 28px;
+        mask-repeat: repeat-y, repeat-y;
+        mask-composite: intersect
+    }
+
+    .tix::before,
+    .tix-stub {
+        display: none
+    }
+
+    .tix-main {
+        padding: 1.6rem 1.3rem
+    }
+}
+
+/* signed-in placeholder page */
+.welcome {
+    background: var(--paper);
+    border: 3px solid var(--ink);
+    border-radius: 26px;
+    box-shadow: 8px 8px 0 var(--ink);
+    padding: 2rem clamp(1.2rem, 4vw, 2.6rem);
+    max-width: 640px
+}
+
+.welcome h1 {
+    font-size: clamp(2rem, 5vw, 3rem)
+}
+
+.welcome .chip {
+    display: inline-block;
+    margin-bottom: 1rem
+}
+
+.welcome .btn {
+    margin-top: .6rem
+}

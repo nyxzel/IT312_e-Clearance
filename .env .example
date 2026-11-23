@@ -1,0 +1,4 @@
+HUB_SECRET_KEY=change-me
+HMAC_KEY=change-me
+REGISTRAR_API_KEY=change-me
+DATABASE_PATH=hub.db

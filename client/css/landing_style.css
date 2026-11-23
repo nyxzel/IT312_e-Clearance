@@ -1,0 +1,621 @@
+:root {
+    --denim: #5798D7;
+    --frost: #E6F1FA;
+    --pist: #B9C255;
+    --ink: #0E2640;
+    /* deep denim for text and outlines */
+    --paper: #F6FAFE;
+    /* lighter frost for cards */
+    --tint: color-mix(in srgb, var(--denim) 22%, var(--frost));
+    --display: Fraunces, Georgia, "Times New Roman", serif;
+    --body: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* {
+    box-sizing: border-box
+}
+
+html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem
+}
+
+body {
+    margin: 0;
+    background: var(--frost);
+    color: var(--ink);
+    font: 400 1.0625rem/1.6 var(--body)
+}
+
+h1,
+h2,
+h3 {
+    font-family: var(--display);
+    line-height: 1.1;
+    margin: 0 0 .5em;
+    font-weight: 700
+}
+
+h1 {
+    font-size: clamp(2.4rem, 6vw, 4.3rem)
+}
+
+h2 {
+    font-size: clamp(1.9rem, 4vw, 2.9rem)
+}
+
+h3 {
+    font-size: 1.3rem
+}
+
+p {
+    margin: 0 0 1em;
+    max-width: 60ch
+}
+
+a {
+    color: inherit
+}
+
+:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px
+}
+
+footer :focus-visible {
+    outline-color: var(--frost)
+}
+
+.wrap {
+    width: min(1120px, 92%);
+    margin-inline: auto
+}
+
+/* buttons and chips */
+.btn {
+    display: inline-block;
+    padding: .8em 1.5em;
+    border-radius: 999px;
+    font-weight: 700;
+    text-decoration: none;
+    border: 2px solid var(--ink)
+}
+
+.btn-main,
+.btn-dark {
+    background: var(--ink);
+    color: var(--frost)
+}
+
+.btn-line {
+    background: transparent;
+    color: var(--ink)
+}
+
+.btn:hover {
+    transform: translateY(-2px)
+}
+
+.chip {
+    padding: .15em .8em;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: .85rem;
+    white-space: nowrap;
+    border: 2px solid var(--ink)
+}
+
+.chip.ok {
+    background: var(--pist);
+    color: var(--ink)
+}
+
+.chip.hold {
+    background: var(--ink);
+    color: var(--frost)
+}
+
+/* nav with scalloped bottom edge */
+.nav {
+    position: sticky;
+    top: 0;
+    background: var(--pist);
+    z-index: 10
+}
+
+.nav-in {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .9rem 0
+}
+
+.logo {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 1.4rem;
+    text-decoration: none
+}
+
+.nav ul {
+    display: flex;
+    gap: 1.6rem;
+    align-items: center;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-weight: 500
+}
+
+.nav ul a {
+    text-decoration: none
+}
+
+.nav ul a:not(.btn):hover {
+    text-decoration: underline
+}
+
+.nav .btn {
+    padding: .45em 1.1em
+}
+
+.nav::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 14px;
+    background: radial-gradient(circle at 50% 0, var(--pist) 13px, transparent 14px) 0 0/28px 14px repeat-x
+}
+
+/* checkered divider */
+.checker {
+    height: 40px;
+    background: conic-gradient(var(--denim) 25%, var(--frost) 0 50%, var(--denim) 0 75%, var(--frost) 0) 0 0/40px 40px
+}
+
+.checker.alt {
+    background: conic-gradient(var(--ink) 25%, var(--pist) 0 50%, var(--ink) 0 75%, var(--pist) 0) 0 0/40px 40px
+}
+
+/* hero on grid paper */
+.hero {
+    padding: 5rem 0 4.5rem;
+    background: linear-gradient(rgba(87, 152, 215, .22) 1px, transparent 1px) 0 0/34px 34px,
+        linear-gradient(90deg, rgba(87, 152, 215, .22) 1px, transparent 1px) 0 0/34px 34px, var(--frost)
+}
+
+.hero .wrap {
+    display: grid;
+    grid-template-columns: 1.1fr .9fr;
+    gap: 3rem;
+    align-items: center
+}
+
+.hero .lead {
+    font-size: 1.2rem
+}
+
+.hero .wrap.single {
+    display: block
+}
+
+.cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .8rem;
+    margin-top: 1.6rem
+}
+
+/* the sample clearance slip */
+.slip {
+    position: relative;
+    background: var(--paper);
+    border: 3px solid var(--ink);
+    border-radius: 26px;
+    padding: 1.6rem 1.4rem 1.3rem;
+    transform: rotate(-2.5deg);
+    box-shadow: 8px 8px 0 var(--ink);
+    animation: drop .7s cubic-bezier(.2, .8, .3, 1) both
+}
+
+.slip::before {
+    content: "";
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    width: 110px;
+    height: 30px;
+    margin-left: -55px;
+    background: var(--pist);
+    border: 2px solid var(--ink);
+    transform: rotate(3deg)
+}
+
+.slip h2 {
+    font-size: 1.4rem;
+    margin-bottom: .1em
+}
+
+.slip small {
+    display: block;
+    margin-bottom: 1rem
+}
+
+.slip ul {
+    list-style: none;
+    margin: 0;
+    padding: 0
+}
+
+.slip li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .8rem;
+    padding: .55rem 0;
+    border-top: 2px dashed var(--ink)
+}
+
+.slip li span:first-child {
+    font-weight: 700
+}
+
+.slip .why {
+    display: block;
+    font-weight: 400;
+    font-size: .88rem
+}
+
+.slip-foot {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: .9rem;
+    padding-top: .9rem;
+    border-top: 2px dashed var(--ink);
+    font-size: .9rem
+}
+
+.slip-foot p {
+    margin: 0
+}
+
+.qr {
+    flex: none;
+    width: 72px;
+    height: 72px;
+    border: 3px solid var(--ink);
+    background: conic-gradient(var(--ink) 25%, var(--paper) 0 50%, var(--ink) 0 75%, var(--paper) 0) 0 0/18px 18px
+}
+
+@keyframes drop {
+    from {
+        transform: translateY(-28px) rotate(-7deg);
+        opacity: 0
+    }
+}
+
+/* perforated ticket card on denim band */
+.band-denim {
+    background: var(--denim);
+    padding: 5rem 0 4rem
+}
+
+.ticket {
+    position: relative;
+    background: var(--frost);
+    border-radius: 14px;
+    padding: 3.2rem clamp(1.2rem, 4vw, 3rem) 2.4rem
+}
+
+.ticket::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -13px;
+    height: 26px;
+    background: radial-gradient(circle at 50% 50%, var(--denim) 11px, transparent 12px) 0 0/30px 26px repeat-x
+}
+
+.ticket h2,
+.ticket>p {
+    text-align: center;
+    margin-inline: auto
+}
+
+.offices {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 2rem 0 0;
+    padding: 0;
+    list-style: none;
+    border: 2px solid var(--ink);
+    background: var(--paper)
+}
+
+.offices li {
+    padding: 1.2rem 1rem;
+    border-left: 2px solid var(--ink)
+}
+
+.offices li:first-child {
+    border-left: 0
+}
+
+.offices h3 {
+    font-size: 1.15rem;
+    margin-bottom: .3em
+}
+
+.offices p {
+    font-size: .95rem;
+    margin-bottom: .7em
+}
+
+.offices .src {
+    font-size: .85rem;
+    font-weight: 700;
+    border-top: 2px dashed var(--ink);
+    padding-top: .5rem;
+    margin: 0
+}
+
+.pill {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .8rem 1.5rem;
+    margin-top: 1.6rem;
+    background: var(--pist);
+    border: 2px solid var(--ink);
+    border-radius: 20px;
+    padding: 1rem 1.5rem
+}
+
+.pill p {
+    margin: 0
+}
+
+/* roles on striped band */
+.band-stripes {
+    padding: 5rem 0;
+    background: repeating-linear-gradient(90deg, var(--frost) 0 32px, var(--tint) 32px 64px)
+}
+
+.band-stripes .wrap {
+    display: grid;
+    grid-template-columns: 1.2fr .8fr;
+    gap: 3rem;
+    align-items: center
+}
+
+.roles {
+    margin: 1.5rem 0 0
+}
+
+.roles div {
+    padding: .9rem 0 .9rem 1.2rem;
+    border-left: 6px solid var(--ink);
+    margin-bottom: .8rem;
+    background: rgba(246, 250, 254, .8)
+}
+
+.roles div:nth-child(2) {
+    border-color: var(--denim)
+}
+
+.roles div:nth-child(3) {
+    border-color: var(--pist)
+}
+
+.roles dt {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 1.2rem
+}
+
+.roles dd {
+    margin: 0
+}
+
+.blobs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: center
+}
+
+.blob {
+    display: grid;
+    place-content: center;
+    text-align: center;
+    width: 150px;
+    height: 150px;
+    padding: 1rem;
+    font-weight: 700;
+    line-height: 1.2;
+    border: 3px solid var(--ink);
+    border-radius: 42% 58% 55% 45% / 52% 44% 56% 48%
+}
+
+.blob b {
+    display: block;
+    font-family: var(--display);
+    font-size: 2.4rem;
+    line-height: 1
+}
+
+.blob:nth-child(1) {
+    background: var(--pist);
+    color: var(--ink);
+    transform: rotate(-6deg)
+}
+
+.blob:nth-child(2) {
+    background: var(--denim);
+    color: var(--ink);
+    border-radius: 55% 45% 40% 60% / 48% 56% 44% 52%;
+    transform: rotate(5deg)
+}
+
+.blob:nth-child(3) {
+    background: var(--ink);
+    color: var(--frost);
+    transform: rotate(-3deg)
+}
+
+/* security on ink band with scalloped card */
+.band-ink {
+    background: var(--ink);
+    padding: 5.5rem 0 4.5rem
+}
+
+.scallop {
+    position: relative;
+    background: var(--frost);
+    border-radius: 0 0 28px 28px;
+    padding: 3.2rem clamp(1.2rem, 4vw, 3.2rem) 2.8rem
+}
+
+.scallop::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -14px;
+    height: 15px;
+    background: radial-gradient(circle at 50% 100%, var(--frost) 13px, transparent 14px) 0 0/28px 15px repeat-x
+}
+
+.scallop h2,
+.scallop>p {
+    text-align: center;
+    margin-inline: auto
+}
+
+.safe {
+    list-style: none;
+    margin: 2rem 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .9rem 2.5rem
+}
+
+.safe li {
+    position: relative;
+    padding-left: 2.1rem
+}
+
+.safe li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: .35em;
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    background: var(--pist);
+    border: 2px solid var(--ink)
+}
+
+.safe b {
+    display: block
+}
+
+/* final call to action and footer */
+.band-pist {
+    background: var(--pist);
+    padding: 4.5rem 0;
+    text-align: center
+}
+
+.band-pist p {
+    margin-inline: auto
+}
+
+footer {
+    background: var(--ink);
+    color: var(--frost);
+    padding: 2rem 0;
+    font-size: .95rem
+}
+
+footer .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .5rem 2rem
+}
+
+footer p {
+    margin: 0
+}
+
+@media (max-width:900px) {
+
+    .hero .wrap,
+    .band-stripes .wrap {
+        grid-template-columns: 1fr
+    }
+
+    .offices {
+        grid-template-columns: 1fr 1fr
+    }
+
+    .offices li:nth-child(3) {
+        border-left: 0
+    }
+
+    .offices li:nth-child(n+3) {
+        border-top: 2px solid var(--ink)
+    }
+
+    .slip {
+        max-width: 440px;
+        margin-inline: auto
+    }
+}
+
+@media (max-width:640px) {
+    .nav ul li:not(:last-child) {
+        display: none
+    }
+
+    .offices,
+    .safe {
+        grid-template-columns: 1fr
+    }
+
+    .offices li {
+        border-left: 0;
+        border-top: 2px solid var(--ink)
+    }
+
+    .offices li:first-child {
+        border-top: 0
+    }
+
+    .hero {
+        padding: 3.5rem 0
+    }
+}
+
+@media (prefers-reduced-motion:reduce) {
+    .slip {
+        animation: none
+    }
+
+    .btn:hover {
+        transform: none
+    }
+
+    html {
+        scroll-behavior: auto
+    }
+}
