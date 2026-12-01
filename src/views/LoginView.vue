@@ -1,7 +1,7 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ShieldCheck, Lock, User, QrCode, Loader2 } from 'lucide-vue-next'
+import { ShieldCheck, Lock, User, QrCode, Loader2, Eye, EyeOff } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -10,12 +10,33 @@ const route = useRoute()
 
 const username = ref('')
 const password = ref('')
+const showPassword = ref(false)
+
+onMounted(() => {
+  // Pre-warm Render free-tier backend while the user enters credentials
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
+  try {
+    if (baseUrl.startsWith('http')) {
+      const origin = new URL(baseUrl).origin
+      fetch(`${origin}/healthz`).catch(() => {})
+    }
+  } catch {
+    // Ignore invalid URL
+  }
+})
+
+function safeRedirectPath() {
+  const raw = route.query.redirect
+  if (typeof raw === 'string' && raw.startsWith('/') && !raw.startsWith('//')) {
+    return raw
+  }
+  return null
+}
 
 async function handleSubmit() {
   const ok = await auth.login(username.value, password.value)
   if (!ok) return
-  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : null
-  router.push(redirect || auth.roleHomeRoute())
+  router.push(safeRedirectPath() || auth.roleHomeRoute())
 }
 </script>
 
@@ -29,6 +50,13 @@ async function handleSubmit() {
         <h1 class="text-2xl font-bold text-slate-900">DNSC e-Clearance Hub</h1>
         <p class="text-sm text-slate-500 mt-1">Sign in with your Student ID or Staff/Admin account</p>
       </div>
+
+      <p
+        v-if="route.query.expired === '1' && !auth.error"
+        class="mb-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"
+      >
+        Your session expired. Please sign in again.
+      </p>
 
       <form @submit.prevent="handleSubmit" class="space-y-4">
         <div>
@@ -52,12 +80,21 @@ async function handleSubmit() {
             <Lock class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               v-model="password"
-              type="password"
+              :type="showPassword ? 'text' : 'password'"
               required
               autocomplete="current-password"
               placeholder="Enter your password"
-              class="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-dnsc-600"
+              class="w-full pl-9 pr-10 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-dnsc-600"
             />
+            <button
+              type="button"
+              @click="showPassword = !showPassword"
+              :aria-label="showPassword ? 'Hide password' : 'Show password'"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <EyeOff v-if="showPassword" class="w-4 h-4" />
+              <Eye v-else class="w-4 h-4" />
+            </button>
           </div>
         </div>
 

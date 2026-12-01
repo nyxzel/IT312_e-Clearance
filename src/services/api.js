@@ -57,7 +57,7 @@ export function extractApiError(err, fallback = 'Something went wrong. Please tr
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 45000, // Accommodates Render free-tier cold starts
+  timeout: 75000, // Accommodates Render free-tier cold start + migration boot
   headers: {
     'Content-Type': 'application/json',
   },
@@ -85,6 +85,7 @@ apiClient.interceptors.response.use(
       const refresh = tokenStorage.getRefresh()
       if (!refresh) {
         tokenStorage.clear()
+        window.dispatchEvent(new CustomEvent('hub:session-expired'))
         return Promise.reject(error)
       }
 
@@ -104,6 +105,7 @@ apiClient.interceptors.response.use(
         return apiClient(originalRequest)
       } catch (refreshErr) {
         tokenStorage.clear()
+        window.dispatchEvent(new CustomEvent('hub:session-expired'))
         return Promise.reject(refreshErr)
       }
     }
