@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+@theme {
+  --color-dnsc-50: #f0fdf4;
+  --color-dnsc-100: #dcfce7;
+  --color-dnsc-600: #16a34a;
+  --color-dnsc-700: #04932a;
+  --color-dnsc-800: #065f46;
+  --color-dnsc-900: #064e3b;
+}
