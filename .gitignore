@@ -180,11 +180,13 @@ cython_debug/
 .cursorignore
 .cursorindexingignore
 
+# Node / Vite / Vue frontend
+node_modules/
 .env
-*.db
-*.sqlite3
-archive/
-logs/
-__pycache__/
-.venv/
-
+.env.local
+.env.*.local
+dist/
+dist-ssr/
+*.local
+.vscode/*
+!.vscode/extensions.json
