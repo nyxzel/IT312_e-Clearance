@@ -1,16 +1,24 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { ArrowDown, ArrowRight, ArrowUpRight, Check, ShieldCheck } from 'lucide-vue-next'
+import { ArrowDown, ArrowRight, ArrowUpRight, Check } from 'lucide-vue-next'
 import Lenis from 'lenis'
 
 const introVisible = ref(true)
 const introExiting = ref(false)
 const isScrolled = ref(false)
 const currentYear = new Date().getFullYear()
+const introMark = ref(null)
+const navMark = ref(null)
+const genesisBlob = ref(null)
+const genesisFlower = ref(null)
+const GENESIS_DURATION = 2700
+const INTRO_DOCK_DELAY = 3000
+const INTRO_DOCK_DURATION = 950
 
 let revealObserver
 let lenis
 let animationFrame
+let genesisFrame
 let introTimer
 let introExitTimer
 let closingSection
@@ -21,6 +29,87 @@ let pointerFrame
 let pointerTarget = { x: 0, y: 0 }
 let pointerPosition = { x: 0, y: 0 }
 let pointerActive = false
+
+const clamp01 = (value) => Math.max(0, Math.min(1, value))
+const easeOut = (value) => 1 - (1 - clamp01(value)) ** 3
+const smoothstep = (value) => {
+  const progress = clamp01(value)
+  return progress * progress * (3 - 2 * progress)
+}
+
+const circlePath = (x, y, radius) => {
+  if (radius < 0.5) return ''
+  const diameter = radius * 2
+  return `M ${x - radius} ${y} a ${radius} ${radius} 0 1 0 ${diameter} 0 a ${radius} ${radius} 0 1 0 ${-diameter} 0`
+}
+
+const tangentPoint = (point, center, radius, other, handleLength) => {
+  const dx = (point.x - center.x) / radius
+  let dy = -((point.y - center.y) / radius)
+  let nx = dx
+  if (dy * (other.x - point.x) + nx * (other.y - point.y) < 0) {
+    dy = -dy
+    nx = -nx
+  }
+  return { x: point.x + dy * handleLength, y: point.y + nx * handleLength }
+}
+
+const metaballBridge = (from, fromRadius, to, toRadius) => {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const distance = Math.hypot(dx, dy)
+  if (
+    fromRadius < 0.5 ||
+    toRadius < 0.5 ||
+    distance <= Math.abs(fromRadius - toRadius) + 0.5 ||
+    distance >= fromRadius + toRadius
+  ) return ''
+
+  const blend = 0.8
+  const angle = Math.atan2(dy, dx)
+  const overlapFrom = distance < fromRadius + toRadius
+    ? Math.acos((fromRadius ** 2 + distance ** 2 - toRadius ** 2) / (2 * fromRadius * distance))
+    : 0
+  const overlapTo = distance < fromRadius + toRadius
+    ? Math.acos((toRadius ** 2 + distance ** 2 - fromRadius ** 2) / (2 * toRadius * distance))
+    : 0
+  const a1 = overlapFrom + (Math.PI / 2 - overlapFrom) * blend
+  const a2 = overlapTo + (Math.PI / 2 - overlapTo) * blend
+  const p1 = { x: from.x + fromRadius * Math.cos(angle + a1), y: from.y + fromRadius * Math.sin(angle + a1) }
+  const p2 = { x: from.x + fromRadius * Math.cos(angle - a1), y: from.y + fromRadius * Math.sin(angle - a1) }
+  const reverse = angle + Math.PI
+  const p3 = { x: to.x + toRadius * Math.cos(reverse - a2), y: to.y + toRadius * Math.sin(reverse - a2) }
+  const p4 = { x: to.x + toRadius * Math.cos(reverse + a2), y: to.y + toRadius * Math.sin(reverse + a2) }
+  const span = Math.hypot(p1.x - p3.x, p1.y - p3.y)
+  const handleScale = Math.min(blend * 2.4, span / Math.max(fromRadius + toRadius, 0.01))
+  const h1 = tangentPoint(p1, from, fromRadius, p3, fromRadius * handleScale)
+  const h2 = tangentPoint(p3, to, toRadius, p1, toRadius * handleScale)
+  const h3 = tangentPoint(p2, from, fromRadius, p4, fromRadius * handleScale)
+  const h4 = tangentPoint(p4, to, toRadius, p2, toRadius * handleScale)
+
+  return `M ${p1.x} ${p1.y} C ${h1.x} ${h1.y} ${h2.x} ${h2.y} ${p3.x} ${p3.y} L ${p4.x} ${p4.y} C ${h4.x} ${h4.y} ${h3.x} ${h3.y} ${p2.x} ${p2.y} Z`
+}
+
+const renderGenesis = (progress) => {
+  const center = { x: 80, y: 80 }
+  const centerRadius = 20 * easeOut(progress / 0.2)
+  const satelliteRadius = 20 * easeOut((progress - 0.12) / 0.48)
+  const distance = 33 * easeOut((progress - 0.16) / 0.7)
+  const paths = [circlePath(center.x, center.y, centerRadius)]
+
+  for (let index = 0; index < 5; index += 1) {
+    const angle = -Math.PI / 2 + (Math.PI * 2 * index) / 5
+    const satellite = {
+      x: center.x + Math.cos(angle) * distance,
+      y: center.y + Math.sin(angle) * distance,
+    }
+
+    paths.push(metaballBridge(center, centerRadius, satellite, satelliteRadius))
+    paths.push(circlePath(satellite.x, satellite.y, satelliteRadius))
+  }
+
+  return paths.filter(Boolean).join(' ')
+}
 
 const drawClosingField = () => {
   if (!closingCanvas || !closingContext || !closingSection) return
@@ -123,13 +212,51 @@ const activateClosingSpotlight = () => {
   drawClosingField()
 }
 
+const prepareLogoDock = () => {
+  if (!introMark.value || !navMark.value) return
+
+  const introRect = introMark.value.getBoundingClientRect()
+  const navRect = navMark.value.getBoundingClientRect()
+  const introCenterX = introRect.left + introRect.width / 2
+  const introCenterY = introRect.top + introRect.height / 2
+  const navCenterX = navRect.left + navRect.width / 2
+  const navCenterY = navRect.top + navRect.height / 2
+  const scale = navRect.width / introRect.width
+
+  introMark.value.style.setProperty('--logo-dock-x', `${navCenterX - introCenterX}px`)
+  introMark.value.style.setProperty('--logo-dock-y', `${navCenterY - introCenterY}px`)
+  introMark.value.style.setProperty('--logo-dock-scale', `${scale}`)
+}
+
+const animateGenesis = (startedAt) => (time) => {
+  const progress = clamp01((time - startedAt) / GENESIS_DURATION)
+  const flowerOpacity = smoothstep((progress - 0.52) / 0.48)
+
+  if (genesisBlob.value) {
+    genesisBlob.value.setAttribute('d', renderGenesis(progress))
+    genesisBlob.value.style.opacity = String(1 - flowerOpacity)
+  }
+  if (genesisFlower.value) genesisFlower.value.style.opacity = String(flowerOpacity)
+
+  if (progress < 1) {
+    genesisFrame = window.requestAnimationFrame(animateGenesis(startedAt))
+  } else {
+    genesisFrame = 0
+  }
+}
+
 onMounted(() => {
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   updateScrollState()
   window.addEventListener('scroll', updateScrollState, { passive: true })
+  prepareLogoDock()
+  window.addEventListener('resize', prepareLogoDock)
 
   if (!prefersReducedMotion) {
+    genesisFrame = window.requestAnimationFrame((time) => {
+      genesisFrame = window.requestAnimationFrame(animateGenesis(time))
+    })
     lenis = new Lenis({ duration: 1.2, smoothWheel: true })
     const raf = (time) => {
       lenis.raf(time)
@@ -137,11 +264,12 @@ onMounted(() => {
     }
     animationFrame = window.requestAnimationFrame(raf)
     introTimer = window.setTimeout(() => {
+      prepareLogoDock()
       introExiting.value = true
       introExitTimer = window.setTimeout(() => {
         introVisible.value = false
-      }, 500)
-    }, 2450)
+      }, INTRO_DOCK_DURATION)
+    }, INTRO_DOCK_DELAY)
   } else {
     introVisible.value = false
   }
@@ -184,6 +312,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (animationFrame) window.cancelAnimationFrame(animationFrame)
+  if (genesisFrame) window.cancelAnimationFrame(genesisFrame)
   if (pointerFrame) window.cancelAnimationFrame(pointerFrame)
   window.clearTimeout(introTimer)
   window.clearTimeout(introExitTimer)
@@ -192,6 +321,7 @@ onBeforeUnmount(() => {
   closingSection?.removeEventListener('pointerenter', activateClosingSpotlight)
   closingSection?.removeEventListener('pointerleave', resetClosingSpotlight)
   closingResizeObserver?.disconnect()
+  window.removeEventListener('resize', prepareLogoDock)
   lenis?.destroy()
   revealObserver?.disconnect()
   document.documentElement.classList.remove('motion-ready')
@@ -201,29 +331,34 @@ onBeforeUnmount(() => {
 <template>
   <div class="landing-page">
     <div v-if="introVisible" class="intro-screen" :class="{ 'is-exiting': introExiting }" aria-label="DNSC e-Clearance">
-      <svg class="genesis-mark" viewBox="0 0 240 240" role="img" aria-label="DNSC e-Clearance logo animation">
-        <defs>
-          <filter id="genesis-goo">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur" />
-            <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" />
-          </filter>
-        </defs>
-        <g class="genesis-blobs" filter="url(#genesis-goo)">
-          <circle class="genesis-core" cx="120" cy="120" r="22" />
-          <circle class="genesis-satellite satellite-1" cx="120" cy="120" r="20" />
-          <circle class="genesis-satellite satellite-2" cx="120" cy="120" r="20" />
-          <circle class="genesis-satellite satellite-3" cx="120" cy="120" r="20" />
-          <circle class="genesis-satellite satellite-4" cx="120" cy="120" r="20" />
-          <circle class="genesis-satellite satellite-5" cx="120" cy="120" r="20" />
-          <circle class="genesis-satellite satellite-6" cx="120" cy="120" r="20" />
+      <svg ref="introMark" class="clearance-mark intro-mark" viewBox="0 0 160 160" role="img" aria-label="DNSC e-Clearance animated logo">
+        <path ref="genesisBlob" class="genesis-blob" />
+        <g ref="genesisFlower" class="genesis-flower clearance-petals">
+          <ellipse cx="80" cy="60" rx="30" ry="43" />
+          <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(72 80 80)" />
+          <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(144 80 80)" />
+          <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(216 80 80)" />
+          <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(288 80 80)" />
+          <circle class="mark-core" cx="80" cy="80" r="20" />
         </g>
       </svg>
       <span class="intro-wordmark">DNSC <span>e-Clearance</span></span>
     </div>
 
     <header class="site-header" :class="{ 'is-scrolled': isScrolled }">
-      <a class="wordmark" href="#home" aria-label="DNSC e-Clearance Hub home">
-        <span class="wordmark-mark"><Check :size="17" :stroke-width="2.5" /></span>
+      <a class="wordmark" href="#home" aria-label="DNSC e-Clearance Portal home">
+        <span class="wordmark-mark">
+          <svg ref="navMark" class="clearance-mark nav-mark" viewBox="0 0 160 160" aria-hidden="true">
+            <g class="clearance-petals">
+              <ellipse cx="80" cy="60" rx="30" ry="43" />
+              <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(72 80 80)" />
+              <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(144 80 80)" />
+              <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(216 80 80)" />
+              <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(288 80 80)" />
+            </g>
+            <circle class="mark-core" cx="80" cy="80" r="20" />
+          </svg>
+        </span>
       </a>
 
       <nav class="site-nav" aria-label="Main navigation">
@@ -308,7 +443,7 @@ onBeforeUnmount(() => {
         <div class="section-intro" data-reveal>
           <p class="eyebrow">A clearer process</p>
           <h2>Everything in sync.<br /><span>Nothing to chase.</span></h2>
-          <p>Each office keeps its own records. The Hub brings your updates together so you can see your next step.</p>
+          <p>Each office keeps its own records. The Portal brings your updates together so you can see your next step.</p>
         </div>
         <div class="steps">
           <article class="step" data-reveal>
@@ -335,7 +470,7 @@ onBeforeUnmount(() => {
       <section id="for-everyone" class="roles-section">
         <div class="section-wrap roles-inner">
           <div class="roles-copy" data-reveal>
-            <p class="eyebrow">One hub, the right view</p>
+            <p class="eyebrow">One portal, the right view</p>
             <h2>Built around the people who make clearance happen.</h2>
             <p>Students get a clear status. Offices get a focused way to manage their part.</p>
             <RouterLink class="text-link" to="/login">Go to sign in <ArrowRight :size="15" /></RouterLink>
@@ -361,7 +496,6 @@ onBeforeUnmount(() => {
       </section>
 
       <section class="privacy-section section-wrap" data-reveal>
-        <div class="privacy-icon"><ShieldCheck :size="21" /></div>
         <div>
           <p class="eyebrow">Your records matter</p>
           <h2>Only what you need.<br /><span>Only who needs it.</span></h2>
@@ -369,13 +503,13 @@ onBeforeUnmount(() => {
         <p>Access is based on your role, so students and offices see the information relevant to them.</p>
       </section>
 
-      <section class="closing-section" aria-label="Start using the e-Clearance Hub">
+      <section class="closing-section" aria-label="Start using the e-Clearance Portal">
         <canvas class="closing-canvas" aria-hidden="true"></canvas>
         <div class="section-wrap closing-inner" data-reveal>
           <p class="eyebrow">Your next step starts here</p>
           <h2>Know where you stand.</h2>
           <p>Sign in to see your clearance status in one place.</p>
-          <RouterLink class="button button-light" to="/login">Sign in to the Hub <ArrowRight :size="17" /></RouterLink>
+          <RouterLink class="button button-light" to="/login">Sign in to the Portal <ArrowRight :size="17" /></RouterLink>
         </div>
       </section>
     </main>
@@ -427,42 +561,43 @@ body {
   justify-content: center;
   gap: 20px;
   background: var(--landing-canvas);
-  animation: intro-screen-in .45s ease both;
+  animation: intro-screen-in .65s ease both;
 }
 
 .intro-screen.is-exiting {
-  animation: intro-screen-out .5s cubic-bezier(.55, 0, .35, 1) both;
+  animation: intro-screen-out .95s cubic-bezier(.55, 0, .35, 1) both;
   pointer-events: none;
 }
 
-.genesis-mark {
+.intro-screen.is-exiting .intro-mark {
+  animation: logo-dock .95s cubic-bezier(.55, 0, .35, 1) both;
+}
+
+.intro-screen.is-exiting .intro-wordmark {
+  animation: intro-wordmark-out .45s cubic-bezier(.55, 0, .35, 1) both;
+}
+
+.clearance-mark {
   width: 116px;
   overflow: visible;
   color: var(--landing-ink);
 }
 
-.genesis-blobs {
+.clearance-petals {
   fill: currentColor;
 }
 
-.genesis-core {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: genesis-core 1.7s cubic-bezier(.33, 1, .68, 1) both;
+.genesis-blob {
+  fill: currentColor;
 }
 
-.genesis-satellite {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: genesis-satellite 1.9s cubic-bezier(.33, 1, .68, 1) both;
+.genesis-flower {
+  opacity: 0;
 }
 
-.satellite-1 { --orbit-x: 0px; --orbit-y: -53px; }
-.satellite-2 { --orbit-x: 46px; --orbit-y: -27px; animation-delay: .04s; }
-.satellite-3 { --orbit-x: 46px; --orbit-y: 27px; animation-delay: .08s; }
-.satellite-4 { --orbit-x: 0px; --orbit-y: 53px; animation-delay: .12s; }
-.satellite-5 { --orbit-x: -46px; --orbit-y: 27px; animation-delay: .16s; }
-.satellite-6 { --orbit-x: -46px; --orbit-y: -27px; animation-delay: .2s; }
+.mark-core {
+  fill: var(--landing-canvas);
+}
 
 .intro-wordmark {
   color: var(--landing-ink);
@@ -477,21 +612,28 @@ body {
   font-weight: 500;
 }
 
-@keyframes genesis-core {
-  0% { opacity: 0; transform: scale(.2); }
-  35% { opacity: 1; transform: scale(1.16); }
-  60%, 100% { opacity: 1; transform: scale(1); }
+@keyframes nav-mark-arrival {
+  0% { opacity: 0; transform: scale(.72) rotate(-8deg); }
+  70% { opacity: 1; transform: scale(1.08) rotate(2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
 }
 
-@keyframes genesis-satellite {
-  0%, 20% { opacity: 0; transform: translate(0, 0) scale(.3); }
-  48% { opacity: 1; transform: translate(var(--orbit-x), var(--orbit-y)) scale(1.15); }
-  72%, 100% { opacity: 1; transform: translate(var(--orbit-x), var(--orbit-y)) scale(1); }
+@keyframes logo-dock {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    transform: translate(var(--logo-dock-x), var(--logo-dock-y)) scale(var(--logo-dock-scale));
+  }
 }
 
 @keyframes intro-wordmark-in {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes intro-wordmark-out {
+  to { opacity: 0; transform: translateY(-6px); }
 }
 
 @keyframes intro-screen-in {
@@ -572,6 +714,19 @@ body {
   border-radius: 9px;
   color: #fff;
   background: var(--landing-ink);
+}
+
+.nav-mark {
+  width: 23px;
+  height: 23px;
+  color: #fff;
+  animation: nav-mark-arrival .65s 3s cubic-bezier(.33, 1, .68, 1) both;
+}
+
+.nav-mark .mark-core {
+  fill: var(--landing-ink);
+  opacity: 1;
+  animation: none;
 }
 
 .site-nav {
@@ -1094,21 +1249,10 @@ body {
 
 .privacy-section {
   display: grid;
-  grid-template-columns: 54px 1fr .75fr;
+  grid-template-columns: 1fr .75fr;
   gap: 25px;
   align-items: center;
   padding-block: 110px;
-}
-
-.privacy-icon {
-  display: grid;
-  width: 43px;
-  height: 43px;
-  place-items: center;
-  border: 1px solid #e1e1e1;
-  border-radius: 50%;
-  color: var(--landing-green);
-  background: #fff;
 }
 
 .privacy-section .eyebrow {
@@ -1290,7 +1434,7 @@ body {
   }
 
   .privacy-section {
-    grid-template-columns: 45px 1fr;
+    grid-template-columns: 1fr 1fr;
   }
 
   .privacy-section > p {
@@ -1413,14 +1557,9 @@ body {
   }
 
   .privacy-section {
-    grid-template-columns: 38px 1fr;
+    grid-template-columns: 1fr;
     gap: 15px;
     padding-block: 77px;
-  }
-
-  .privacy-icon {
-    width: 36px;
-    height: 36px;
   }
 
   .privacy-section h2 {
@@ -1428,7 +1567,7 @@ body {
   }
 
   .privacy-section > p {
-    grid-column: 2;
+    grid-column: 1;
     font-size: 10px;
   }
 
@@ -1478,6 +1617,11 @@ body {
 
   .intro-screen {
     display: none;
+  }
+
+  .nav-mark {
+    opacity: 1;
+    animation: none;
   }
 
   .nav-sign-in-arrow {
