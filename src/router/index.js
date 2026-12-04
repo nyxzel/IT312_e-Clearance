@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
+const LandingView = () => import('@/views/LandingView.vue')
 const LoginView = () => import('@/views/LoginView.vue')
 const StudentDashboardView = () => import('@/views/StudentDashboardView.vue')
 const StaffDashboardView = () => import('@/views/StaffDashboardView.vue')
@@ -12,7 +13,9 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      redirect: '/login',
+      name: 'landing',
+      component: LandingView,
+      meta: { public: true },
     },
     {
       path: '/login',
