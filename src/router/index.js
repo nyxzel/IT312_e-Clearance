@@ -28,25 +28,25 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: LoginView,
-      meta: { guestOnly: true },
+      meta: { guestOnly: true, title: 'Sign in' },
     },
     {
       path: '/verify/:token?',
       name: 'verify-slip',
       component: VerifySlipView,
-      meta: { public: true },
+      meta: { public: true, title: 'Verify Slip' },
     },
     {
       path: '/student',
       name: 'student-dashboard',
       component: StudentDashboardView,
-      meta: { requiresAuth: true, roles: ['student'] },
+      meta: { requiresAuth: true, roles: ['student'], title: 'Student Portal' },
     },
     {
       path: '/staff',
       name: 'staff-dashboard',
       component: StaffDashboardView,
-      meta: { requiresAuth: true, roles: ['staff'] },
+      meta: { requiresAuth: true, roles: ['staff'], title: 'Staff Portal' },
     },
     {
       path: '/admin',
@@ -69,13 +69,13 @@ const router = createRouter({
           path: 'integrations',
           name: 'admin-integrations',
           component: AdminIntegrationsView,
-          meta: { title: 'Integrations' },
+          meta: { title: 'Sync & Imports' },
         },
         {
           path: 'logs',
           name: 'admin-logs',
           component: AdminLogsView,
-          meta: { title: 'Logs' },
+          meta: { title: 'Logs & Rejects' },
         },
         {
           path: 'reports',
@@ -113,6 +113,13 @@ router.beforeEach(async (to) => {
   }
 
   return true
+})
+
+const BASE_TITLE = 'e-Clearance'
+
+router.afterEach((to) => {
+  const pageTitle = to.meta?.title
+  document.title = pageTitle ? `${pageTitle} · ${BASE_TITLE}` : BASE_TITLE
 })
 
 export default router
