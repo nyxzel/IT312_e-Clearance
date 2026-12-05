@@ -1,7 +1,10 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { ArrowDown, ArrowRight, ArrowUpRight, Check } from 'lucide-vue-next'
+import { ArrowDown, ArrowRight, ArrowUpRight } from 'lucide-vue-next'
 import Lenis from 'lenis'
+import ClearanceMark from '@/components/ClearanceMark.vue'
+import ClearancePreviewCard from '@/components/ClearancePreviewCard.vue'
+import { useDotFieldSpotlight } from '@/composables/useDotFieldSpotlight'
 
 const introVisible = ref(true)
 const introExiting = ref(false)
@@ -11,6 +14,8 @@ const introMark = ref(null)
 const navMark = ref(null)
 const genesisBlob = ref(null)
 const genesisFlower = ref(null)
+const closingSectionRef = ref(null)
+const closingCanvasRef = ref(null)
 const GENESIS_DURATION = 2700
 const INTRO_DOCK_DELAY = 3000
 const INTRO_DOCK_DURATION = 950
@@ -21,14 +26,8 @@ let animationFrame
 let genesisFrame
 let introTimer
 let introExitTimer
-let closingSection
-let closingCanvas
-let closingContext
-let closingResizeObserver
-let pointerFrame
-let pointerTarget = { x: 0, y: 0 }
-let pointerPosition = { x: 0, y: 0 }
-let pointerActive = false
+
+useDotFieldSpotlight(closingSectionRef, closingCanvasRef)
 
 const clamp01 = (value) => Math.max(0, Math.min(1, value))
 const easeOut = (value) => 1 - (1 - clamp01(value)) ** 3
@@ -111,105 +110,8 @@ const renderGenesis = (progress) => {
   return paths.filter(Boolean).join(' ')
 }
 
-const drawClosingField = () => {
-  if (!closingCanvas || !closingContext || !closingSection) return
-
-  const bounds = closingSection.getBoundingClientRect()
-  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2)
-  const width = Math.max(1, Math.round(bounds.width * pixelRatio))
-  const height = Math.max(1, Math.round(bounds.height * pixelRatio))
-
-  if (closingCanvas.width !== width || closingCanvas.height !== height) {
-    closingCanvas.width = width
-    closingCanvas.height = height
-  }
-
-  closingContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
-  closingContext.clearRect(0, 0, bounds.width, bounds.height)
-
-  const step = 22
-  const columns = Math.ceil(bounds.width / step) + 1
-  const rows = Math.ceil(bounds.height / step) + 1
-  const glow = closingContext.createRadialGradient(pointerPosition.x, pointerPosition.y, 0, pointerPosition.x, pointerPosition.y, 200)
-  glow.addColorStop(0, 'rgba(119, 147, 124, 0.34)')
-  glow.addColorStop(0.55, 'rgba(119, 147, 124, 0.12)')
-  glow.addColorStop(1, 'rgba(119, 147, 124, 0)')
-
-  if (pointerActive) {
-    closingContext.fillStyle = glow
-    closingContext.fillRect(0, 0, bounds.width, bounds.height)
-  }
-
-  for (let row = 0; row < rows; row += 1) {
-    for (let column = 0; column < columns; column += 1) {
-      const x = column * step
-      const y = row * step
-      const distance = Math.hypot(x - pointerPosition.x, y - pointerPosition.y)
-      const influence = pointerActive ? Math.max(0, 1 - distance / 145) : 0
-      const seed = (column * 374761393 + row * 668265263) >>> 0
-      const isPlus = seed % 5 < 2
-      const color = influence > 0.02 ? '119, 147, 124' : '26, 26, 26'
-      closingContext.beginPath()
-      closingContext.strokeStyle = `rgba(${color}, ${0.16 + influence * 0.7})`
-      closingContext.fillStyle = `rgba(${color}, ${0.18 + influence * 0.75})`
-
-      if (isPlus) {
-        const arm = 2.5 + influence * 1.1
-        closingContext.lineWidth = 1.1
-        closingContext.moveTo(x - arm, y)
-        closingContext.lineTo(x + arm, y)
-        closingContext.moveTo(x, y - arm)
-        closingContext.lineTo(x, y + arm)
-        closingContext.stroke()
-      } else {
-        closingContext.arc(x, y, 1.5 + influence * 0.75, 0, Math.PI * 2)
-        closingContext.fill()
-      }
-    }
-  }
-}
-
 const updateScrollState = () => {
   isScrolled.value = window.scrollY > 8
-}
-
-const moveClosingSpotlight = (event) => {
-  if (!closingSection) return
-
-  const bounds = closingSection.getBoundingClientRect()
-  pointerTarget = { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
-  pointerActive = true
-
-  if (pointerFrame) return
-
-  const animate = () => {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const follow = reducedMotion ? 1 : 0.16
-    pointerPosition.x += (pointerTarget.x - pointerPosition.x) * follow
-    pointerPosition.y += (pointerTarget.y - pointerPosition.y) * follow
-    drawClosingField()
-
-    if (Math.abs(pointerTarget.x - pointerPosition.x) < 0.5 && Math.abs(pointerTarget.y - pointerPosition.y) < 0.5) {
-      pointerPosition = { ...pointerTarget }
-      drawClosingField()
-      pointerFrame = 0
-      return
-    }
-
-    pointerFrame = window.requestAnimationFrame(animate)
-  }
-
-  pointerFrame = window.requestAnimationFrame(animate)
-}
-
-const resetClosingSpotlight = () => {
-  pointerActive = false
-  drawClosingField()
-}
-
-const activateClosingSpotlight = () => {
-  pointerActive = true
-  drawClosingField()
 }
 
 const prepareLogoDock = () => {
@@ -274,21 +176,6 @@ onMounted(() => {
     introVisible.value = false
   }
 
-  closingSection = document.querySelector('.closing-section')
-  closingCanvas = closingSection?.querySelector('.closing-canvas')
-  closingContext = closingCanvas?.getContext('2d')
-  if (closingSection && closingCanvas && closingContext) {
-    drawClosingField()
-    closingResizeObserver = new ResizeObserver(drawClosingField)
-    closingResizeObserver.observe(closingSection)
-
-    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-      closingSection.addEventListener('pointermove', moveClosingSpotlight)
-      closingSection.addEventListener('pointerenter', activateClosingSpotlight)
-      closingSection.addEventListener('pointerleave', resetClosingSpotlight)
-    }
-  }
-
   const revealItems = document.querySelectorAll('[data-reveal]')
   if (prefersReducedMotion || !('IntersectionObserver' in window) || !revealItems.length) {
     revealItems.forEach((item) => item.classList.add('is-visible'))
@@ -313,14 +200,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (animationFrame) window.cancelAnimationFrame(animationFrame)
   if (genesisFrame) window.cancelAnimationFrame(genesisFrame)
-  if (pointerFrame) window.cancelAnimationFrame(pointerFrame)
   window.clearTimeout(introTimer)
   window.clearTimeout(introExitTimer)
   window.removeEventListener('scroll', updateScrollState)
-  closingSection?.removeEventListener('pointermove', moveClosingSpotlight)
-  closingSection?.removeEventListener('pointerenter', activateClosingSpotlight)
-  closingSection?.removeEventListener('pointerleave', resetClosingSpotlight)
-  closingResizeObserver?.disconnect()
   window.removeEventListener('resize', prepareLogoDock)
   lenis?.destroy()
   revealObserver?.disconnect()
@@ -348,16 +230,7 @@ onBeforeUnmount(() => {
     <header class="site-header" :class="{ 'is-scrolled': isScrolled }">
       <a class="wordmark" href="#home" aria-label="DNSC e-Clearance Portal home">
         <span class="wordmark-mark">
-          <svg ref="navMark" class="clearance-mark nav-mark" viewBox="0 0 160 160" aria-hidden="true">
-            <g class="clearance-petals">
-              <ellipse cx="80" cy="60" rx="30" ry="43" />
-              <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(72 80 80)" />
-              <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(144 80 80)" />
-              <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(216 80 80)" />
-              <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(288 80 80)" />
-            </g>
-            <circle class="mark-core" cx="80" cy="80" r="20" />
-          </svg>
+          <ClearanceMark ref="navMark" class="clearance-mark nav-mark" />
         </span>
       </a>
 
@@ -387,47 +260,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="status-card" data-reveal>
-          <div class="card-heading">
-            <div>
-              <p class="card-kicker">YOUR CLEARANCE</p>
-              <h2>Office status</h2>
-            </div>
-            <span class="card-avatar">JD</span>
-          </div>
-          <div class="card-student">
-            <span>Jordan Dela Cruz</span>
-            <span>2023-•••28</span>
-          </div>
-          <div class="progress-label">
-            <span>Clearance progress</span>
-            <strong>2 of 4</strong>
-          </div>
-          <div class="progress-track"><span></span></div>
-          <ul class="office-status">
-            <li>
-              <span class="office-icon cleared"><Check :size="15" /></span>
-              <span class="office-name">Registrar<small>Enrollment verified</small></span>
-              <span class="status-pill">Cleared</span>
-            </li>
-            <li>
-              <span class="office-icon pending"><span></span></span>
-              <span class="office-name">Library<small>One item needs attention</small></span>
-              <span class="status-pill status-pending">On hold</span>
-            </li>
-            <li>
-              <span class="office-icon pending"><span></span></span>
-              <span class="office-name">Accounting<small>Awaiting office update</small></span>
-              <span class="status-pill status-pending">Pending</span>
-            </li>
-            <li>
-              <span class="office-icon cleared"><Check :size="15" /></span>
-              <span class="office-name">Student Affairs<small>No active holds</small></span>
-              <span class="status-pill">Cleared</span>
-            </li>
-          </ul>
-          <div class="card-footnote"><span></span> Example view · Student details are sample data</div>
-        </div>
+        <ClearancePreviewCard class="hero-status-card" data-reveal />
       </section>
 
       <section class="trust-strip" aria-label="Clearance at a glance">
@@ -503,8 +336,8 @@ onBeforeUnmount(() => {
         <p>Access is based on your role, so students and offices see the information relevant to them.</p>
       </section>
 
-      <section class="closing-section" aria-label="Start using the e-Clearance Portal">
-        <canvas class="closing-canvas" aria-hidden="true"></canvas>
+      <section ref="closingSectionRef" class="closing-section" aria-label="Start using the e-Clearance Portal">
+        <canvas ref="closingCanvasRef" class="closing-canvas" aria-hidden="true"></canvas>
         <div class="section-wrap closing-inner" data-reveal>
           <p class="eyebrow">Your next step starts here</p>
           <h2>Know where you stand.</h2>
@@ -526,29 +359,11 @@ onBeforeUnmount(() => {
   </div>
 </template>
 
-<style>
-:root {
-  --landing-canvas: #f9f9f9;
-  --landing-surface: #fff;
-  --landing-ink: #1a1a1a;
-  --landing-muted: #878787;
-  --landing-line: #e8e8e8;
-  --landing-blue: #2988c1;
-  --landing-green: #77937c;
-  --landing-font: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-}
-
-html {
-  scroll-behavior: smooth;
-  scroll-padding-top: 5rem;
-}
-
-body {
-  margin: 0;
+<style scoped>
+.landing-page {
   font-family: var(--landing-font);
   color: var(--landing-ink);
   background: var(--landing-canvas);
-  -webkit-font-smoothing: antialiased;
 }
 
 .intro-screen {
@@ -920,174 +735,8 @@ body {
   color: var(--landing-green);
 }
 
-.status-card {
-  width: 100%;
-  max-width: 460px;
+.hero-status-card {
   justify-self: end;
-  padding: 25px 26px 19px;
-  border: 1px solid #ebebeb;
-  border-radius: 11px;
-  background: var(--landing-surface);
-  box-shadow: 0 25px 70px -50px #0000003d;
-}
-
-.card-heading,
-.card-student,
-.progress-label,
-.office-status li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.card-kicker {
-  margin: 0 0 6px;
-  color: var(--landing-muted);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: .11em;
-}
-
-.card-heading h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 650;
-  letter-spacing: -.04em;
-}
-
-.card-avatar {
-  display: grid;
-  width: 35px;
-  height: 35px;
-  place-items: center;
-  border-radius: 50%;
-  color: #565656;
-  background: #f1f1f1;
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.card-student {
-  margin-top: 20px;
-  padding-bottom: 17px;
-  border-bottom: 1px solid #eee;
-  color: #666;
-  font-size: 10px;
-}
-
-.card-student span:first-child {
-  color: #333;
-  font-weight: 700;
-}
-
-.progress-label {
-  margin-top: 18px;
-  color: #777;
-  font-size: 10px;
-}
-
-.progress-label strong {
-  color: #444;
-  font-weight: 700;
-}
-
-.progress-track {
-  height: 4px;
-  margin-top: 9px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: #ededed;
-}
-
-.progress-track span {
-  display: block;
-  width: 50%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--landing-green);
-}
-
-.office-status {
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.office-status li {
-  justify-content: flex-start;
-  gap: 11px;
-  min-height: 59px;
-  border-bottom: 1px solid #f0f0f0;
-}
-
-.office-icon {
-  display: grid;
-  flex: 0 0 25px;
-  width: 25px;
-  height: 25px;
-  place-items: center;
-  border-radius: 50%;
-}
-
-.office-icon.cleared {
-  color: #59715e;
-  background: #edf2ed;
-}
-
-.office-icon.pending {
-  border: 1px solid #dedede;
-}
-
-.office-icon.pending span {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #a4a4a4;
-}
-
-.office-name {
-  flex: 1;
-  color: #303030;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.office-name small {
-  display: block;
-  margin-top: 3px;
-  color: #969696;
-  font-size: 9px;
-  font-weight: 500;
-}
-
-.status-pill {
-  padding: 5px 8px;
-  border-radius: 4px;
-  color: #526a57;
-  background: #edf2ed;
-  font-size: 8px;
-  font-weight: 700;
-}
-
-.status-pending {
-  color: #777;
-  background: #f2f2f2;
-}
-
-.card-footnote {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding-top: 15px;
-  color: #9a9a9a;
-  font-size: 8px;
-}
-
-.card-footnote span {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--landing-green);
 }
 
 .trust-strip {
@@ -1493,9 +1142,8 @@ body {
     margin-top: 28px;
   }
 
-  .status-card {
-    max-width: none;
-    padding-inline: 20px;
+  .hero-status-card {
+    justify-self: stretch;
   }
 
   .trust-inner {
@@ -1597,13 +1245,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  *,
-  *::before,
-  *::after {
+  .landing-page,
+  .landing-page *,
+  .landing-page *::before,
+  .landing-page *::after {
     scroll-behavior: auto !important;
     transition-duration: .01ms !important;
     animation-duration: .01ms !important;
