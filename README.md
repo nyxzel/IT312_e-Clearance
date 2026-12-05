@@ -5,14 +5,9 @@ All data, authentication, and business rules are consumed strictly via the Hub R
 
 ---
 
-## Prerequisites & UI Dependencies
+## Prerequisites
 * **Node.js** 20+ (verified on v24) & **npm**
 * Running Hub REST API backend (`https://dnsc-clearance-hub-api.onrender.com/api/v1/` or `http://127.0.0.1:8000/api/v1/`)
-* **Core & UI packages** (installed automatically via `npm install` from `package.json`):
-  * `vue`, `vue-router`, `pinia`, `axios`
-  * `tailwindcss`, `@tailwindcss/vite` (Tailwind CSS v4)
-  * `reka-ui`, `clsx`, `tailwind-merge`, `class-variance-authority` (shadcn-vue accessible headless primitives & utilities)
-  * `lucide-vue-next`, `lenis`, `qrcode`
 
 ---
 
