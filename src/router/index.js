@@ -1,8 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
-const LandingView = () => import('@/views/LandingView.vue')
 const LoginView = () => import('@/views/LoginView.vue')
+const LandingView = () => import('@/views/LandingView.vue')
 const StudentDashboardView = () => import('@/views/StudentDashboardView.vue')
 const StaffDashboardView = () => import('@/views/StaffDashboardView.vue')
 const AdminDashboardView = () => import('@/views/AdminDashboardView.vue')
@@ -13,9 +13,8 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      name: 'landing',
+      name: 'home',
       component: LandingView,
-      meta: { public: true },
     },
     {
       path: '/login',
@@ -61,7 +60,7 @@ router.beforeEach(async (to) => {
   if (to.meta.public) return true
 
   if (to.meta.guestOnly) {
-    if (auth.isAuthenticated && auth.hubRole) return auth.roleHomeRoute()
+    if (auth.isAuthenticated) return auth.roleHomeRoute()
     return true
   }
 
