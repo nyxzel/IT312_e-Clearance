@@ -15,6 +15,7 @@ const router = createRouter({
       path: '/',
       name: 'home',
       component: LandingView,
+      meta: { public: true },
     },
     {
       path: '/login',
@@ -60,7 +61,7 @@ router.beforeEach(async (to) => {
   if (to.meta.public) return true
 
   if (to.meta.guestOnly) {
-    if (auth.isAuthenticated) return auth.roleHomeRoute()
+    if (auth.isAuthenticated && auth.hubRole) return auth.roleHomeRoute()
     return true
   }
 

@@ -8,3 +8,38 @@
   --color-dnsc-800: #065f46;
   --color-dnsc-900: #064e3b;
 }
+
+:root {
+  --landing-canvas: #f9f9f9;
+  --landing-surface: #fff;
+  --landing-surface-soft: #f6f6f5;
+  --landing-ink: #1a1a1a;
+  --landing-muted: #878787;
+  --landing-line: #e8e8e8;
+  --landing-blue: #2988c1;
+  --landing-green: #77937c;
+  --landing-green-tint: #edf2ed;
+  --landing-green-ink: #526a57;
+  --landing-font: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--landing-font);
+    color: var(--landing-ink);
+    background: var(--landing-canvas);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
