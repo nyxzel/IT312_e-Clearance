@@ -115,11 +115,11 @@ router.beforeEach(async (to) => {
   return true
 })
 
-const BASE_TITLE = 'e-Clearance'
+const APP_TITLE = 'e-Clearance'
 
 router.afterEach((to) => {
   const pageTitle = to.meta?.title
-  document.title = pageTitle ? `${pageTitle} · ${BASE_TITLE}` : BASE_TITLE
+  document.title = pageTitle ? `${pageTitle} · ${APP_TITLE}` : APP_TITLE
 })
 
 export default router
