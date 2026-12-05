@@ -6,16 +6,16 @@ These test `security/core.py` on its own. They are **not** evidence about the ru
 
 | Test | Expected | Observed |
 | --- | --- | --- |
-| test_unauthenticated_is_401 | Error with status 401 | Passed |
-| test_wrong_role_is_403 | Error with status 403 | Passed |
-| test_other_students_record_is_403 | Error with status 403 | Passed |
-| test_tampered_manifest | Rejected (400) and logged | Passed |
-| test_replayed_manifest | Second use rejected (400) | Passed |
-| test_invalid_unsigned_and_expired_slips | Rejected (400) | Passed |
-| test_sql_injection_input | Rejected by validation; stored as plain text by parameterized insert | Passed |
-| test_allow_list | Invalid values rejected (400) | Passed |
-| test_valid_slip_masks_id | Verifies; ID masked | Passed |
-| test_password_hash_is_salted | Unique hashes; wrong password fails | Passed |
+| test_unauthenticated_is_401 | Error with status 401 |  |
+| test_wrong_role_is_403 | Error with status 403 |  |
+| test_other_students_record_is_403 | Error with status 403 |  |
+| test_tampered_manifest | Rejected (400) and logged |  |
+| test_replayed_manifest | Second use rejected (400) |  |
+| test_invalid_unsigned_and_expired_slips | Rejected (400) |  |
+| test_sql_injection_input | Rejected by validation; stored as plain text by parameterized insert |  |
+| test_allow_list | Invalid values rejected (400) |  |
+| test_valid_slip_masks_id | Verifies; ID masked |  |
+| test_password_hash_is_salted | Unique hashes; wrong password fails |  |
 
 ## G.2 API tests (to be run against your Hub)
 Fill in with real requests and responses. Do not copy results from G.1.
