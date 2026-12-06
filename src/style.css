@@ -10,6 +10,7 @@
 }
 
 :root {
+  color-scheme: light;
   --landing-canvas: #f9f9f9;
   --landing-surface: #fff;
   --landing-surface-soft: #f6f6f5;
@@ -50,6 +51,8 @@
 }
 
 .dark {
+  color-scheme: dark;
+  scrollbar-color: #3f3f46 var(--adm-shell);
   --accent-primary: #77937c;
   --accent-primary-hover: #89a58e;
   --accent-tint: rgba(119, 147, 124, 0.16);
@@ -109,6 +112,11 @@
     color: var(--landing-ink);
     background: var(--landing-canvas);
     -webkit-font-smoothing: antialiased;
+  }
+
+  .dark body {
+    color: var(--adm-ink);
+    background: var(--adm-shell);
   }
 
   @media (prefers-reduced-motion: reduce) {
