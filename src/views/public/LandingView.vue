@@ -8,17 +8,19 @@ import { useDotFieldSpotlight } from '@/composables/useDotFieldSpotlight'
 
 const introVisible = ref(true)
 const introExiting = ref(false)
+const introRevealing = ref(false)
 const isScrolled = ref(false)
 const currentYear = new Date().getFullYear()
 const introMark = ref(null)
-const navMark = ref(null)
+const heroMark = ref(null)
 const genesisBlob = ref(null)
-const genesisFlower = ref(null)
+const genesisPetals = ref([])
+const genesisCore = ref(null)
 const closingSectionRef = ref(null)
 const closingCanvasRef = ref(null)
-const GENESIS_DURATION = 2700
-const INTRO_DOCK_DELAY = 3000
-const INTRO_DOCK_DURATION = 950
+const GENESIS_DURATION = 1900
+const INTRO_DOCK_DELAY = 1750
+const INTRO_DOCK_DURATION = 850
 
 let revealObserver
 let lenis
@@ -30,7 +32,6 @@ let introExitTimer
 useDotFieldSpotlight(closingSectionRef, closingCanvasRef)
 
 const clamp01 = (value) => Math.max(0, Math.min(1, value))
-const easeOut = (value) => 1 - (1 - clamp01(value)) ** 3
 const smoothstep = (value) => {
   const progress = clamp01(value)
   return progress * progress * (3 - 2 * progress)
@@ -42,103 +43,44 @@ const circlePath = (x, y, radius) => {
   return `M ${x - radius} ${y} a ${radius} ${radius} 0 1 0 ${diameter} 0 a ${radius} ${radius} 0 1 0 ${-diameter} 0`
 }
 
-const tangentPoint = (point, center, radius, other, handleLength) => {
-  const dx = (point.x - center.x) / radius
-  let dy = -((point.y - center.y) / radius)
-  let nx = dx
-  if (dy * (other.x - point.x) + nx * (other.y - point.y) < 0) {
-    dy = -dy
-    nx = -nx
-  }
-  return { x: point.x + dy * handleLength, y: point.y + nx * handleLength }
-}
-
-const metaballBridge = (from, fromRadius, to, toRadius) => {
-  const dx = to.x - from.x
-  const dy = to.y - from.y
-  const distance = Math.hypot(dx, dy)
-  if (
-    fromRadius < 0.5 ||
-    toRadius < 0.5 ||
-    distance <= Math.abs(fromRadius - toRadius) + 0.5 ||
-    distance >= fromRadius + toRadius
-  ) return ''
-
-  const blend = 0.8
-  const angle = Math.atan2(dy, dx)
-  const overlapFrom = distance < fromRadius + toRadius
-    ? Math.acos((fromRadius ** 2 + distance ** 2 - toRadius ** 2) / (2 * fromRadius * distance))
-    : 0
-  const overlapTo = distance < fromRadius + toRadius
-    ? Math.acos((toRadius ** 2 + distance ** 2 - fromRadius ** 2) / (2 * toRadius * distance))
-    : 0
-  const a1 = overlapFrom + (Math.PI / 2 - overlapFrom) * blend
-  const a2 = overlapTo + (Math.PI / 2 - overlapTo) * blend
-  const p1 = { x: from.x + fromRadius * Math.cos(angle + a1), y: from.y + fromRadius * Math.sin(angle + a1) }
-  const p2 = { x: from.x + fromRadius * Math.cos(angle - a1), y: from.y + fromRadius * Math.sin(angle - a1) }
-  const reverse = angle + Math.PI
-  const p3 = { x: to.x + toRadius * Math.cos(reverse - a2), y: to.y + toRadius * Math.sin(reverse - a2) }
-  const p4 = { x: to.x + toRadius * Math.cos(reverse + a2), y: to.y + toRadius * Math.sin(reverse + a2) }
-  const span = Math.hypot(p1.x - p3.x, p1.y - p3.y)
-  const handleScale = Math.min(blend * 2.4, span / Math.max(fromRadius + toRadius, 0.01))
-  const h1 = tangentPoint(p1, from, fromRadius, p3, fromRadius * handleScale)
-  const h2 = tangentPoint(p3, to, toRadius, p1, toRadius * handleScale)
-  const h3 = tangentPoint(p2, from, fromRadius, p4, fromRadius * handleScale)
-  const h4 = tangentPoint(p4, to, toRadius, p2, toRadius * handleScale)
-
-  return `M ${p1.x} ${p1.y} C ${h1.x} ${h1.y} ${h2.x} ${h2.y} ${p3.x} ${p3.y} L ${p4.x} ${p4.y} C ${h4.x} ${h4.y} ${h3.x} ${h3.y} ${p2.x} ${p2.y} Z`
-}
-
-const renderGenesis = (progress) => {
-  const center = { x: 80, y: 80 }
-  const centerRadius = 20 * easeOut(progress / 0.2)
-  const satelliteRadius = 20 * easeOut((progress - 0.12) / 0.48)
-  const distance = 33 * easeOut((progress - 0.16) / 0.7)
-  const paths = [circlePath(center.x, center.y, centerRadius)]
-
-  for (let index = 0; index < 5; index += 1) {
-    const angle = -Math.PI / 2 + (Math.PI * 2 * index) / 5
-    const satellite = {
-      x: center.x + Math.cos(angle) * distance,
-      y: center.y + Math.sin(angle) * distance,
-    }
-
-    paths.push(metaballBridge(center, centerRadius, satellite, satelliteRadius))
-    paths.push(circlePath(satellite.x, satellite.y, satelliteRadius))
-  }
-
-  return paths.filter(Boolean).join(' ')
-}
-
 const updateScrollState = () => {
   isScrolled.value = window.scrollY > 8
 }
 
 const prepareLogoDock = () => {
-  if (!introMark.value || !navMark.value) return
+  if (!introMark.value || !heroMark.value) return
 
   const introRect = introMark.value.getBoundingClientRect()
-  const navRect = navMark.value.getBoundingClientRect()
+  const heroRect = heroMark.value.getBoundingClientRect()
   const introCenterX = introRect.left + introRect.width / 2
   const introCenterY = introRect.top + introRect.height / 2
-  const navCenterX = navRect.left + navRect.width / 2
-  const navCenterY = navRect.top + navRect.height / 2
-  const scale = navRect.width / introRect.width
+  const heroCenterX = heroRect.left + heroRect.width / 2
+  const heroCenterY = heroRect.top + heroRect.height / 2
+  const scale = heroRect.width / introRect.width
 
-  introMark.value.style.setProperty('--logo-dock-x', `${navCenterX - introCenterX}px`)
-  introMark.value.style.setProperty('--logo-dock-y', `${navCenterY - introCenterY}px`)
+  introMark.value.style.setProperty('--logo-dock-x', `${heroCenterX - introCenterX}px`)
+  introMark.value.style.setProperty('--logo-dock-y', `${heroCenterY - introCenterY}px`)
   introMark.value.style.setProperty('--logo-dock-scale', `${scale}`)
 }
 
 const animateGenesis = (startedAt) => (time) => {
   const progress = clamp01((time - startedAt) / GENESIS_DURATION)
-  const flowerOpacity = smoothstep((progress - 0.52) / 0.48)
-
   if (genesisBlob.value) {
-    genesisBlob.value.setAttribute('d', renderGenesis(progress))
-    genesisBlob.value.style.opacity = String(1 - flowerOpacity)
+    genesisBlob.value.setAttribute('d', circlePath(80, 80, 20 * smoothstep(progress / 0.16)))
+    genesisBlob.value.style.opacity = String(1 - smoothstep((progress - 0.76) / 0.24))
   }
-  if (genesisFlower.value) genesisFlower.value.style.opacity = String(flowerOpacity)
+
+  genesisPetals.value.forEach((petal, index) => {
+    const start = 0.16 + index * 0.025
+    const petalProgress = smoothstep((progress - start) / (1 - start))
+    petal.setAttribute('cy', String(80 - 20 * petalProgress))
+    petal.setAttribute('rx', String(30 * petalProgress))
+    petal.setAttribute('ry', String(43 * petalProgress))
+  })
+
+  if (genesisCore.value) {
+    genesisCore.value.style.opacity = String(smoothstep((progress - 0.76) / 0.24))
+  }
 
   if (progress < 1) {
     genesisFrame = window.requestAnimationFrame(animateGenesis(startedAt))
@@ -168,12 +110,14 @@ onMounted(() => {
     introTimer = window.setTimeout(() => {
       prepareLogoDock()
       introExiting.value = true
+      introRevealing.value = true
       introExitTimer = window.setTimeout(() => {
         introVisible.value = false
       }, INTRO_DOCK_DURATION)
     }, INTRO_DOCK_DELAY)
   } else {
     introVisible.value = false
+    introRevealing.value = true
   }
 
   const revealItems = document.querySelectorAll('[data-reveal]')
@@ -211,17 +155,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="landing-page">
+  <div class="landing-page" :class="{ 'intro-revealing': introRevealing }">
     <div v-if="introVisible" class="intro-screen" :class="{ 'is-exiting': introExiting }" aria-label="DNSC e-Clearance">
       <svg ref="introMark" class="clearance-mark intro-mark" viewBox="0 0 160 160" role="img" aria-label="DNSC e-Clearance animated logo">
         <path ref="genesisBlob" class="genesis-blob" />
-        <g ref="genesisFlower" class="genesis-flower clearance-petals">
-          <ellipse cx="80" cy="60" rx="30" ry="43" />
-          <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(72 80 80)" />
-          <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(144 80 80)" />
-          <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(216 80 80)" />
-          <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(288 80 80)" />
-          <circle class="mark-core" cx="80" cy="80" r="20" />
+        <g class="genesis-flower clearance-petals">
+          <g v-for="index in 5" :key="index" :transform="`rotate(${(index - 1) * 72} 80 80)`">
+            <ellipse ref="genesisPetals" cx="80" cy="80" rx="0" ry="0" />
+          </g>
+          <circle ref="genesisCore" class="mark-core" cx="80" cy="80" r="20" />
         </g>
       </svg>
       <span class="intro-wordmark">DNSC <span>e-Clearance</span></span>
@@ -230,23 +172,25 @@ onBeforeUnmount(() => {
     <header class="site-header" :class="{ 'is-scrolled': isScrolled }">
       <a class="wordmark" href="#home" aria-label="DNSC e-Clearance Portal home">
         <span class="wordmark-mark">
-          <ClearanceMark ref="navMark" class="clearance-mark nav-mark" />
+          <ClearanceMark class="clearance-mark nav-mark" core-fill="#fff" />
         </span>
+        <span class="wordmark-name">DNSC <span>e-Clearance</span></span>
       </a>
 
       <nav class="site-nav" aria-label="Main navigation">
         <a href="#how-it-works">How it works</a>
         <a href="#for-everyone">For everyone</a>
-        <RouterLink class="nav-sign-in" to="/login">
-          <span>Sign in</span>
-          <span class="nav-sign-in-arrow" aria-hidden="true"><ArrowRight :size="17" /></span>
-        </RouterLink>
       </nav>
+      <RouterLink class="nav-sign-in" to="/login">
+        <span>Sign in</span>
+        <span class="nav-sign-in-arrow" aria-hidden="true"><ArrowRight :size="17" /></span>
+      </RouterLink>
     </header>
 
     <main>
       <section id="home" class="hero section-wrap">
-        <div class="hero-copy" data-reveal>
+        <div class="hero-copy">
+          <ClearanceMark ref="heroMark" class="hero-emblem" core-fill="#fff" />
           <h1>Your clearance,<br />all in <span>one place.</span></h1>
           <p class="hero-description">
             See where you stand with every office. No paper trail, no guesswork — just one clear view of your
@@ -259,8 +203,6 @@ onBeforeUnmount(() => {
             <a class="text-link" href="#how-it-works">See how it works <ArrowDown :size="15" /></a>
           </div>
         </div>
-
-        <ClearancePreviewCard class="hero-status-card" data-reveal />
       </section>
 
       <section class="trust-strip" aria-label="Clearance at a glance">
@@ -270,6 +212,15 @@ onBeforeUnmount(() => {
           <div><strong>1</strong><span>clearance<br />status</span></div>
           <div><strong>0</strong><span>paper forms<br />to carry</span></div>
         </div>
+      </section>
+
+      <section class="snapshot-section section-wrap">
+        <div class="snapshot-copy" data-reveal>
+          <p class="eyebrow">One clear view</p>
+          <h2>Every office.<br /><span>One status.</span></h2>
+          <p>See updates from the Registrar, Library, Accounting, and Student Affairs together in one place.</p>
+        </div>
+        <ClearancePreviewCard class="snapshot-card" footnote="Example view · Sample data" data-reveal />
       </section>
 
       <section id="how-it-works" class="how-section section-wrap">
@@ -380,16 +331,16 @@ onBeforeUnmount(() => {
 }
 
 .intro-screen.is-exiting {
-  animation: intro-screen-out .95s cubic-bezier(.55, 0, .35, 1) both;
+  animation: intro-screen-out .85s cubic-bezier(.65, 0, .35, 1) both;
   pointer-events: none;
 }
 
 .intro-screen.is-exiting .intro-mark {
-  animation: logo-dock .95s cubic-bezier(.55, 0, .35, 1) both;
+  animation: logo-dock .85s cubic-bezier(.65, 0, .35, 1) both;
 }
 
 .intro-screen.is-exiting .intro-wordmark {
-  animation: intro-wordmark-out .45s cubic-bezier(.55, 0, .35, 1) both;
+  animation: intro-wordmark-out .45s cubic-bezier(.65, 0, .35, 1) both;
 }
 
 .clearance-mark {
@@ -406,12 +357,9 @@ onBeforeUnmount(() => {
   fill: currentColor;
 }
 
-.genesis-flower {
-  opacity: 0;
-}
-
 .mark-core {
-  fill: var(--landing-canvas);
+  fill: #fff;
+  opacity: 0;
 }
 
 .intro-wordmark {
@@ -425,12 +373,6 @@ onBeforeUnmount(() => {
 .intro-wordmark span {
   color: var(--landing-muted);
   font-weight: 500;
-}
-
-@keyframes nav-mark-arrival {
-  0% { opacity: 0; transform: scale(.72) rotate(-8deg); }
-  70% { opacity: 1; transform: scale(1.08) rotate(2deg); }
-  100% { opacity: 1; transform: scale(1) rotate(0); }
 }
 
 @keyframes logo-dock {
@@ -460,6 +402,31 @@ onBeforeUnmount(() => {
   to { opacity: 0; visibility: hidden; }
 }
 
+@keyframes hero-element-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.intro-revealing .site-header {
+  animation: hero-element-in .7s .02s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.intro-revealing .hero h1 {
+  animation: hero-element-in .7s .16s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.intro-revealing .hero-description {
+  animation: hero-element-in .7s .26s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.intro-revealing .hero-actions {
+  animation: hero-element-in .7s .34s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.intro-revealing .hero-assurance {
+  animation: hero-element-in .7s .42s cubic-bezier(.22, 1, .36, 1) both;
+}
+
 .landing-page,
 .landing-page * {
   box-sizing: border-box;
@@ -479,12 +446,12 @@ onBeforeUnmount(() => {
   position: sticky;
   z-index: 20;
   top: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  width: min(1280px, calc(100% - 64px));
+  width: 100%;
   height: 76px;
-  margin-inline: auto;
+  padding-inline: clamp(20px, 3vw, 56px);
   background: transparent;
 }
 
@@ -511,14 +478,15 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  justify-self: start;
   font-size: 14px;
   font-weight: 700;
   letter-spacing: -0.04em;
 }
 
-.wordmark-light {
+.wordmark-name > span {
+  color: #858585;
   font-weight: 500;
-  color: #777;
 }
 
 .wordmark-mark {
@@ -526,36 +494,35 @@ onBeforeUnmount(() => {
   width: 29px;
   height: 29px;
   place-items: center;
-  border-radius: 9px;
-  color: #fff;
-  background: var(--landing-ink);
+  color: var(--landing-ink);
 }
 
 .nav-mark {
-  width: 23px;
-  height: 23px;
-  color: #fff;
-  animation: nav-mark-arrival .65s 3s cubic-bezier(.33, 1, .68, 1) both;
-}
-
-.nav-mark .mark-core {
-  fill: var(--landing-ink);
-  opacity: 1;
-  animation: none;
+  width: 26px;
+  height: 26px;
 }
 
 .site-nav {
   display: flex;
   align-items: center;
-  gap: 34px;
+  justify-content: center;
+  gap: clamp(20px, 3vw, 42px);
   font-size: 12px;
   font-weight: 600;
   color: #5e5e5e;
 }
 
-.site-nav > a:not(.nav-sign-in):hover,
-.site-footer > a:last-child:hover {
+.site-nav a {
+  transition: color .2s ease;
+}
+
+.site-nav a:hover,
+.site-nav a:focus-visible {
   color: var(--landing-ink);
+}
+
+.nav-sign-in {
+  justify-self: end;
 }
 
 .nav-sign-in {
@@ -614,16 +581,26 @@ onBeforeUnmount(() => {
 }
 
 .hero {
-  display: grid;
-  min-height: 648px;
-  grid-template-columns: 1.02fr .98fr;
+  display: flex;
+  min-height: max(590px, calc(100svh - 76px));
   align-items: center;
-  gap: 72px;
-  padding-block: 62px 84px;
+  justify-content: center;
+  padding-block: 70px 95px;
 }
 
 .hero-copy {
-  padding-bottom: 7px;
+  display: flex;
+  width: min(780px, 100%);
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.hero-emblem {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 27px;
+  color: var(--landing-ink);
 }
 
 .eyebrow {
@@ -658,26 +635,33 @@ onBeforeUnmount(() => {
   line-height: 1.08;
 }
 
+.hero h1 {
+  font-size: clamp(52px, 6.4vw, 82px);
+  line-height: 1.04;
+}
+
 .hero h1 span,
 .section-intro h2 span,
+.snapshot-copy h2 span,
 .privacy-section h2 span {
   color: #909090;
 }
 
 .hero-description {
-  max-width: 430px;
-  margin: 24px 0 0;
+  max-width: 520px;
+  margin: 20px 0 0;
   color: #707070;
-  font-size: 14px;
-  line-height: 1.9;
+  font-size: 15px;
+  line-height: 1.85;
 }
 
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 23px;
-  margin-top: 30px;
+  justify-content: center;
+  gap: 25px;
+  margin-top: 29px;
 }
 
 .button {
@@ -706,6 +690,12 @@ onBeforeUnmount(() => {
   background: #353535;
 }
 
+.hero .button-dark {
+  min-height: 49px;
+  padding-inline: 21px;
+  border-radius: 999px;
+}
+
 .text-link {
   display: inline-flex;
   align-items: center;
@@ -722,20 +712,52 @@ onBeforeUnmount(() => {
   transition: transform .2s ease;
 }
 
-.hero-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 43px;
-  color: var(--landing-muted);
+.hero-assurance {
+  margin: 38px 0 0;
+  color: #929292;
   font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .01em;
 }
 
-.hero-note svg {
+.hero-assurance span {
+  padding-inline: 5px;
   color: var(--landing-green);
 }
 
-.hero-status-card {
+.snapshot-section {
+  display: grid;
+  grid-template-columns: 1fr minmax(320px, 460px);
+  align-items: center;
+  gap: clamp(44px, 9vw, 120px);
+  padding-block: 112px 120px;
+}
+
+.snapshot-copy {
+  max-width: 440px;
+}
+
+.snapshot-copy .eyebrow {
+  margin-bottom: 16px;
+}
+
+.snapshot-copy h2 {
+  margin: 0;
+  font-size: clamp(38px, 4.4vw, 52px);
+  font-weight: 600;
+  letter-spacing: -.075em;
+  line-height: 1.1;
+}
+
+.snapshot-copy > p:last-child {
+  max-width: 380px;
+  margin: 19px 0 0;
+  color: #777;
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+.snapshot-card {
   justify-self: end;
 }
 
@@ -1068,17 +1090,20 @@ onBeforeUnmount(() => {
 
 @media (max-width: 900px) {
   .hero {
-    min-height: auto;
-    grid-template-columns: 1fr 1fr;
-    gap: 38px;
-    padding-block: 75px;
+    min-height: max(580px, calc(100svh - 76px));
+    padding-block: 65px 80px;
   }
 
   .hero h1 {
-    font-size: clamp(42px, 6vw, 58px);
+    font-size: clamp(48px, 7.3vw, 66px);
   }
 
   .roles-inner {
+    gap: 50px;
+  }
+
+  .snapshot-section {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 50px;
   }
 
@@ -1092,12 +1117,13 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 680px) {
-  .section-wrap,
-  .site-header {
+  .section-wrap {
     width: calc(100% - 40px);
   }
 
   .site-header {
+    grid-template-columns: 1fr auto;
+    padding-inline: 20px;
     height: 66px;
   }
 
@@ -1106,17 +1132,26 @@ onBeforeUnmount(() => {
     font-size: 12px;
   }
 
+  .wordmark-name {
+    font-size: 11px;
+  }
+
   .wordmark-mark {
     width: 26px;
     height: 26px;
   }
 
-  .site-nav {
-    gap: 14px;
+  .nav-mark {
+    width: 23px;
+    height: 23px;
   }
 
-  .site-nav > a:not(.nav-sign-in) {
+  .site-nav {
     display: none;
+  }
+
+  .nav-sign-in {
+    grid-column: 2;
   }
 
   .nav-sign-in {
@@ -1125,9 +1160,14 @@ onBeforeUnmount(() => {
   }
 
   .hero {
-    grid-template-columns: 1fr;
-    gap: 47px;
-    padding-block: 64px 67px;
+    min-height: max(570px, calc(100svh - 66px));
+    padding-block: 54px 70px;
+  }
+
+  .hero-emblem {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 23px;
   }
 
   .hero h1 {
@@ -1138,11 +1178,21 @@ onBeforeUnmount(() => {
     font-size: 13px;
   }
 
-  .hero-note {
-    margin-top: 28px;
+  .hero-assurance {
+    margin-top: 30px;
   }
 
-  .hero-status-card {
+  .hero-actions {
+    gap: 18px;
+  }
+
+  .snapshot-section {
+    grid-template-columns: 1fr;
+    gap: 36px;
+    padding-block: 78px 84px;
+  }
+
+  .snapshot-card {
     justify-self: stretch;
   }
 
@@ -1262,11 +1312,6 @@ onBeforeUnmount(() => {
 
   .intro-screen {
     display: none;
-  }
-
-  .nav-mark {
-    opacity: 1;
-    animation: none;
   }
 
   .nav-sign-in-arrow {

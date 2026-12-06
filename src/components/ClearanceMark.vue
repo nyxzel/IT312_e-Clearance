@@ -6,11 +6,15 @@ defineProps({
     type: String,
     default: 'var(--landing-ink)',
   },
+  showCore: {
+    type: Boolean,
+    default: true,
+  },
 })
 
 const svgRef = ref(null)
 
-// Expose DOMRect lookup so LandingView can dock its intro emblem into the navbar icon.
+// Expose the SVG bounds so the landing intro can dock into its destination mark.
 defineExpose({
   getBoundingClientRect: () => svgRef.value?.getBoundingClientRect(),
 })
@@ -30,7 +34,7 @@ defineExpose({
       <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(216 80 80)" />
       <ellipse cx="80" cy="60" rx="30" ry="43" transform="rotate(288 80 80)" />
     </g>
-    <circle :fill="coreFill" cx="80" cy="80" r="20" />
+    <circle v-if="showCore" :fill="coreFill" cx="80" cy="80" r="20" />
   </svg>
 </template>
 
