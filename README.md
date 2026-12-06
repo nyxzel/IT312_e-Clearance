@@ -1,20 +1,57 @@
-# DNSC e-Clearance Hub — Frontend & Team Documentation (`IT312`)
+# DNSC e-Clearance Hub — Web Client (`IT312 Track A`)
 
-This `docs/` directory is organized per team member so each of the **4 group members** has a dedicated workspace for their role documentation, screenshots (Appendix H), test evidence (Appendix G), and design notes.
+Decoupled **Vue 3 + Vite + Tailwind CSS** frontend client for the **DNSC e-Clearance Hub**.  
+All data, authentication, and business rules are consumed strictly via the Hub REST API (no direct database access — Requirement **R8**).
 
-## Folder Structure
+---
 
-| Folder | Role | Frontend Scope | Main Requirements |
-| :--- | :--- | :--- | :--- |
-| [member1_lead_qr_verify/](member1_lead_qr_verify/README.md) | Member 1 — Project Lead & Core/Verify | Shared `api.js`, `auth.js`, `router`, `LoginView`, `VerifySlipView` (`/verify/:token`) | R3, R4, R8, R17, R18 |
-| [member2_api_admin/](member2_api_admin/README.md) | Member 2 — API Developer & Admin Portal | `AdminDashboardView` (Registrar Sync, Drop-Folder Upload, Reject Log, Audit Log, Reports) | R5, R6, R7, R10 |
-| [member3_data_staff/](member3_data_staff/README.md) | Member 3 — Data Integration & Staff Portal | `StaffDashboardView` (Office-scoped Student List, Hold Summary, Clear / Place Hold modals) | R1, R2, R9, R10 |
-| [member4_security_student/](member4_security_student/README.md) | Member 4 — Security Engineer & Student Portal | `StudentDashboardView` (Deadline Banner, Office Status Checklist, Signed QR Slip) | R11–R17 |
+## Prerequisites & UI Dependencies
+* **Node.js** 20+ (verified on v24) & **npm**
+* Running Hub REST API backend (`https://dnsc-clearance-hub-api.onrender.com/api/v1/` or `http://127.0.0.1:8000/api/v1/`)
+* **Core & UI packages** (installed automatically via `npm install` from `package.json`):
+  * `vue`, `vue-router`, `pinia`, `axios`
+  * `tailwindcss`, `@tailwindcss/vite` (Tailwind CSS v4)
+  * `reka-ui`, `clsx`, `tailwind-merge`, `class-variance-authority` (shadcn-vue accessible headless primitives & utilities)
+  * `lucide-vue-next`, `lenis`, `qrcode`
 
-## Git Workflow Reminder
-1. Always set your own Git identity before committing:
-   ```bash
-   git config user.name "Your Full Name"
-   git config user.email "your.id@dnsc.edu.ph"
+---
+
+## Setup Steps
+
+1. **Install dependencies:**
+   ```powershell
+   npm install
    ```
-2. Pull `main`, create your role branch, commit both your Vue code and your `docs/memberN_*/` files, and open a Pull Request into `main`.
+
+2. **Configure environment variables:**
+   Copy `.env.example` to `.env.local`:
+   ```powershell
+   Copy-Item .env.example .env.local
+   ```
+   Variables:
+   * `VITE_API_BASE_URL` — Base URL of the Hub REST API ending in `/api/v1/`
+
+3. **Start the development server:**
+   ```powershell
+   npm run dev
+   ```
+   Open `http://localhost:5173`.
+
+4. **Build for production:**
+   ```powershell
+   npm run build
+   ```
+
+---
+
+## Routes & Role Views
+* `/login` — JWT authentication for `student`, `staff`, and `admin`
+* `/verify/:token?` — Public QR clearance slip verification (no login required)
+* `/student` — Student Portal (`student` role)
+* `/staff` — Office Staff Sign-Off Dashboard (`staff` role, office-scoped)
+* `/admin` — Admin & Registrar Control Center (`admin` role)
+
+---
+
+## Team Collaboration & Documentation
+See [docs/README.md](docs/README.md) for the 4-member branch/file ownership breakdown and per-member documentation folders.

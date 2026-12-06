@@ -74,6 +74,11 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  function clearSession() {
+    tokenStorage.clear()
+    user.value = null
+  }
+
   return {
     user,
     initialized,
@@ -89,5 +94,6 @@ export const useAuthStore = defineStore('auth', () => {
     fetchMe,
     login,
     logout,
+    clearSession,
   }
 })
