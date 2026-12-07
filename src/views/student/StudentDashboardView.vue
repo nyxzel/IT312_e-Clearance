@@ -10,12 +10,15 @@ import {
   ClipboardCheck,
   Copy,
   Download,
+  ExternalLink,
   Hourglass,
+  Info,
   LayoutGrid,
   LogOut,
   Menu,
   Moon,
   PanelLeft,
+  Printer,
   QrCode,
   RefreshCw,
   ShieldCheck,
@@ -52,6 +55,7 @@ const itemTab = ref('all')
 const now = ref(Date.now())
 let ticker = null
 let copyTimer = null
+let sectionObserver = null
 
 const navGroups = [
   {
@@ -108,28 +112,84 @@ const visibleItems = computed(() => {
   return items.value
 })
 
-/* ---------- Deadline ---------- */
+/* ---------- Deadline (local calendar dates, excluding weekends + PH holidays) ---------- */
+function parseLocalDate(raw) {
+  if (!raw) return null
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(raw).trim())
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  const d = new Date(raw)
+  return Number.isNaN(d.getTime()) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate())
+}
+function toIsoDate(d) {
+  if (!d) return ''
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+function isWeekend(d) {
+  const day = d.getDay()
+  return day === 0 || day === 6
+}
+function countWorkingDaysBetween(startDate, endDate, holidaySet) {
+  const start = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate())
+  const end = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate())
+  if (start.getTime() === end.getTime()) return 0
+  const forward = end > start
+  const cursor = new Date(start)
+  let count = 0
+  while (forward ? cursor < end : cursor > end) {
+    cursor.setDate(cursor.getDate() + (forward ? 1 : -1))
+    if (!isWeekend(cursor) && !holidaySet.has(toIsoDate(cursor))) {
+      count += 1
+    }
+  }
+  return forward ? count : -count
+}
+
+const todayLocal = computed(() => {
+  const d = new Date(now.value)
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate())
+})
 const deadlineDate = computed(() => {
   const d = deadline.value
-  const raw = d?.deadline_date || d?.deadline || d?.end_date || d?.due_date
-  return raw ? new Date(raw) : null
+  return parseLocalDate(d?.deadline_date || d?.deadline || d?.end_date || d?.due_date)
 })
-const daysLeft = computed(() => {
-  const d = deadline.value
-  if (typeof d?.days_remaining === 'number') return d.days_remaining
+const observedHolidays = computed(() => {
+  const list = deadline.value?.observed_holidays
+  if (!Array.isArray(list)) return []
+  return list
+    .map((h) => {
+      const dateStr = typeof h === 'string' ? h : h?.date
+      const parsed = parseLocalDate(dateStr)
+      return {
+        date: dateStr || '',
+        formattedDate: parsed
+          ? parsed.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })
+          : dateStr || '',
+        holiday: typeof h === 'object' && h?.holiday ? h.holiday : 'Public Holiday',
+      }
+    })
+    .filter((h) => h.date)
+})
+const holidaySet = computed(() => new Set(observedHolidays.value.map((h) => h.date)))
+const calendarDaysLeft = computed(() => {
   if (!deadlineDate.value) return null
-  return Math.max(0, Math.ceil((deadlineDate.value.getTime() - now.value) / 86400000))
+  return Math.round((deadlineDate.value.getTime() - todayLocal.value.getTime()) / 86400000)
+})
+const workingDaysLeft = computed(() => {
+  if (!deadlineDate.value) return null
+  return countWorkingDaysBetween(todayLocal.value, deadlineDate.value, holidaySet.value)
 })
 const deadlineTone = computed(() => {
-  if (daysLeft.value === null) return 'neutral'
-  if (daysLeft.value <= 2) return 'urgent'
-  if (daysLeft.value <= 5) return 'soon'
+  if (workingDaysLeft.value === null) return 'neutral'
+  if (workingDaysLeft.value <= 2) return 'urgent'
+  if (workingDaysLeft.value <= 5) return 'soon'
   return 'ok'
 })
-const deadlineIso = computed(() => {
-  const d = deadlineDate.value
-  return d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : ''
-})
+const deadlineIso = computed(() => toIsoDate(deadlineDate.value))
+const studentStatus = computed(() => String(clearance.value?.student_status || '').toLowerCase())
+const isLoa = computed(() => studentStatus.value === 'loa')
 
 /* ---------- KPI cards (same shape as AdminOverviewView kpiCards) ---------- */
 const overallLabel = computed(() => {
@@ -165,12 +225,26 @@ const kpiCards = computed(() => [
     footSub: holds.value.length ? 'Settle with the office, then refresh' : 'Nothing blocking your clearance',
   },
   {
-    label: 'Days Left',
-    value: daysLeft.value === null ? '—' : String(daysLeft.value),
-    badge: 'Working days',
+    label: workingDaysLeft.value !== null && workingDaysLeft.value < 0 ? 'Working Days Overdue' : 'Working Days Left',
+    value:
+      workingDaysLeft.value === null
+        ? '—'
+        : workingDaysLeft.value < 0
+          ? String(Math.abs(workingDaysLeft.value))
+          : String(workingDaysLeft.value),
+    badge:
+      calendarDaysLeft.value === null
+        ? 'Deadline'
+        : calendarDaysLeft.value === 0
+          ? 'Due today'
+          : calendarDaysLeft.value < 0
+            ? `${Math.abs(calendarDaysLeft.value)} cal. day${Math.abs(calendarDaysLeft.value) === 1 ? '' : 's'} late`
+            : `${calendarDaysLeft.value} calendar day${calendarDaysLeft.value === 1 ? '' : 's'}`,
     trendUp: deadlineTone.value !== 'urgent',
     footTitle: deadlineDate.value ? `Due ${formatDate(deadlineDate.value)}` : 'Deadline not set',
-    footSub: 'Excludes weekends & PH holidays',
+    footSub: observedHolidays.value.length
+      ? `Excludes weekends & ${observedHolidays.value.length} PH holiday${observedHolidays.value.length > 1 ? 's' : ''}`
+      : 'Excludes weekends & PH holidays',
   },
 ])
 
@@ -228,6 +302,10 @@ function downloadQr() {
   a.click()
 }
 
+function printSlip() {
+  window.print()
+}
+
 /* ---------- Data loading ---------- */
 async function load() {
   loading.value = true
@@ -238,18 +316,26 @@ async function load() {
     loading.value = false
     return
   }
-  // allSettled: a failed deadline or slip call must not blank the whole dashboard
-  const [c, d, s] = await Promise.allSettled([
+  // allSettled: a failed deadline call must not blank the whole dashboard
+  const [c, d] = await Promise.allSettled([
     hubApi.getStudentClearance(sid),
     hubApi.getDeadline(),
-    hubApi.getStudentSlip(sid),
   ])
   if (c.status === 'fulfilled') clearance.value = c.value
   else error.value = extractApiError(c.reason, 'Unable to load your clearance status.')
   if (d.status === 'fulfilled') deadline.value = d.value
-  if (s.status === 'fulfilled') {
-    slip.value = s.value
-    await buildQr()
+
+  if (isFullyCleared.value) {
+    try {
+      slip.value = await hubApi.getStudentSlip(sid)
+      await buildQr()
+    } catch {
+      slip.value = null
+      qrDataUrl.value = ''
+    }
+  } else {
+    slip.value = null
+    qrDataUrl.value = ''
   }
   loading.value = false
 }
@@ -262,7 +348,9 @@ function formatPhp(n) {
   })}`
 }
 function formatDate(d) {
-  return d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' })
+  const parsed = d instanceof Date ? d : parseLocalDate(d) || new Date(d)
+  if (!parsed || Number.isNaN(parsed.getTime())) return ''
+  return parsed.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 function tone(i) {
   const s = statusOf(i)
@@ -302,11 +390,29 @@ onMounted(() => {
   }
   ticker = setInterval(() => (now.value = Date.now()), 60000)
   document.addEventListener('keydown', onKey)
+  if (typeof IntersectionObserver !== 'undefined') {
+    sectionObserver = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
+        if (visible?.target?.id) {
+          activeSection.value = visible.target.id.replace(/^sec-/, '')
+        }
+      },
+      { rootMargin: '-25% 0px -55% 0px', threshold: [0.1, 0.4] },
+    )
+    for (const id of ['sec-overview', 'sec-checklist', 'sec-slip']) {
+      const el = document.getElementById(id)
+      if (el) sectionObserver.observe(el)
+    }
+  }
   load()
 })
 onBeforeUnmount(() => {
   clearInterval(ticker)
   clearTimeout(copyTimer)
+  sectionObserver?.disconnect()
   document.removeEventListener('keydown', onKey)
   document.documentElement.classList.remove('dark')
 })
@@ -440,13 +546,27 @@ onBeforeUnmount(() => {
         <main class="page-content">
           <div class="content-container page">
             <section id="sec-overview" class="page-head admin-stagger" style="--stagger: 0">
-              <h1>My Clearance</h1>
+              <div class="head-title-row">
+                <h1>My Clearance</h1>
+                <span v-if="studentStatus" class="status-chip" :class="{ loa: isLoa }">
+                  {{ isLoa ? 'LOA' : studentStatus.toUpperCase() }}
+                </span>
+              </div>
               <p>
                 Track your office sign-offs, holds, and holiday-aware deadline.
                 <span class="mono">{{ auth.studentId }}</span>
                 <template v-if="clearance?.program"> · {{ clearance.program }}</template>
+                <template v-if="clearance?.year_level"> · Year {{ clearance.year_level }}</template>
               </p>
             </section>
+
+            <div v-if="isLoa" class="info-banner" role="status">
+              <Info :size="16" />
+              <span>
+                Your Registrar record is currently marked <strong>Leave of Absence (LOA)</strong>.
+                You can still review pending office holds or contact the Registrar for LOA clearance rules.
+              </span>
+            </div>
 
             <div v-if="error" class="alert" role="alert">
               <AlertTriangle :size="16" />
@@ -479,7 +599,7 @@ onBeforeUnmount(() => {
 
             <!-- Deadline -->
             <section
-              v-if="deadline && daysLeft !== null"
+              v-if="deadline && workingDaysLeft !== null"
               class="panel deadline admin-stagger"
               :class="deadlineTone"
               style="--stagger: 5"
@@ -488,12 +608,27 @@ onBeforeUnmount(() => {
               <CalendarClock :size="20" class="deadline-icon" />
               <div class="deadline-text">
                 <strong>
-                  {{ daysLeft === 0 ? 'Deadline is today' : `${daysLeft} working day${daysLeft === 1 ? '' : 's'} left` }}
+                  <template v-if="workingDaysLeft < 0">
+                    Overdue by {{ Math.abs(workingDaysLeft) }} working day{{ Math.abs(workingDaysLeft) === 1 ? '' : 's' }}
+                    <span class="deadline-cal">({{ Math.abs(calendarDaysLeft) }} calendar day{{ Math.abs(calendarDaysLeft) === 1 ? '' : 's' }} past due)</span>
+                  </template>
+                  <template v-else-if="workingDaysLeft === 0">
+                    Deadline is today
+                  </template>
+                  <template v-else>
+                    {{ workingDaysLeft }} working day{{ workingDaysLeft === 1 ? '' : 's' }} left
+                    <span class="deadline-cal">· {{ calendarDaysLeft }} calendar day{{ calendarDaysLeft === 1 ? '' : 's' }}</span>
+                  </template>
                 </strong>
                 <span>
                   <template v-if="deadlineDate">Submit your completed clearance by {{ formatDate(deadlineDate) }}. </template>
-                  Weekends and Philippine holidays are not counted.
+                  Working days exclude Saturdays, Sundays, and Philippine public holidays.
                 </span>
+                <div v-if="observedHolidays.length" class="holiday-chips">
+                  <span v-for="h in observedHolidays" :key="h.date" class="holiday-chip">
+                    {{ h.formattedDate }} · {{ h.holiday }}
+                  </span>
+                </div>
               </div>
             </section>
 
@@ -525,7 +660,15 @@ onBeforeUnmount(() => {
                   <span :style="{ width: progressPct + '%' }"></span>
                 </div>
 
-                <div v-if="loading && !items.length" class="empty">Loading your clearance…</div>
+                <div v-if="loading && !items.length" class="skeleton-list" aria-busy="true" aria-label="Loading clearance checklist">
+                  <div v-for="n in 4" :key="n" class="skeleton-row">
+                    <span class="skeleton-dot"></span>
+                    <div class="skeleton-lines">
+                      <span class="skeleton-line w-40"></span>
+                      <span class="skeleton-line w-70"></span>
+                    </div>
+                  </div>
+                </div>
                 <div v-else-if="!visibleItems.length" class="empty">No offices in this view.</div>
 
                 <ul v-else class="office-list">
@@ -541,6 +684,9 @@ onBeforeUnmount(() => {
                         <ClearanceStatusPill :status="item.status" />
                       </div>
                       <p v-if="item.remarks" class="remarks">{{ item.remarks }}</p>
+                      <p v-if="tone(item) === 'cleared' && item.cleared_at" class="cleared-meta">
+                        Cleared {{ formatDate(item.cleared_at) }}
+                      </p>
                       <p v-if="tone(item) === 'hold' && Number(item.amount_due) > 0" class="due">
                         Amount due: <span class="mono">{{ formatPhp(item.amount_due) }}</span>
                       </p>
@@ -586,9 +732,21 @@ onBeforeUnmount(() => {
                     </Tooltip>
                   </div>
 
-                  <button type="button" class="btn-solid block" :disabled="!qrDataUrl" @click="downloadQr">
-                    <Download :size="14" /><span>Download QR</span>
-                  </button>
+                  <div class="slip-actions">
+                    <button type="button" class="btn-solid" :disabled="!qrDataUrl" @click="downloadQr">
+                      <Download :size="14" /><span>Download QR</span>
+                    </button>
+                    <button type="button" class="btn-outline" @click="printSlip">
+                      <Printer :size="14" /><span>Print Slip</span>
+                    </button>
+                  </div>
+                  <RouterLink
+                    :to="`/verify/${signedToken}`"
+                    class="verify-preview-link"
+                  >
+                    <ExternalLink :size="13" />
+                    <span>Open public verification page</span>
+                  </RouterLink>
                 </template>
 
                 <div v-else class="locked">
@@ -699,7 +857,12 @@ onBeforeUnmount(() => {
 .content-container { max-width: 1180px; min-width: 0; margin-inline: auto; }
 .page { display: grid; gap: 20px; min-width: 0; }
 .page-head h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.04em; }
+.head-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.status-chip { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--adm-border); background: var(--adm-surface-muted); color: var(--adm-muted); font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; }
+.status-chip.loa { background: var(--adm-pill-prog-bg); color: var(--adm-pill-prog-ink); border-color: transparent; }
 .page-head p { margin: 6px 0 0; color: var(--adm-muted); font-size: 13px; }
+.info-banner { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 10px; background: var(--adm-pill-prog-bg); color: var(--adm-pill-prog-ink); font-size: 12.5px; }
+.info-banner svg { flex: none; margin-top: 2px; }
 
 .alert { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--adm-pill-warn-bg); color: var(--adm-pill-warn-ink); font-size: 13px; }
 
@@ -729,9 +892,13 @@ onBeforeUnmount(() => {
 .panel-head p { margin: 3px 0 0; color: var(--adm-muted); font-size: 12px; }
 .panel-head.slim { flex-wrap: nowrap; }
 
-.deadline { display: flex; align-items: center; gap: 14px; padding: 15px 16px; border-radius: 10px; }
-.deadline-text { display: grid; gap: 2px; font-size: 12.5px; }
+.deadline { display: flex; align-items: flex-start; gap: 14px; padding: 15px 16px; border-radius: 10px; }
+.deadline-icon { flex: none; margin-top: 2px; }
+.deadline-text { display: grid; gap: 4px; font-size: 12.5px; }
 .deadline-text strong { font-size: 14px; letter-spacing: -0.02em; }
+.deadline-cal { font-weight: 500; font-size: 12.5px; opacity: 0.85; }
+.holiday-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.holiday-chip { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--adm-border); background: var(--adm-surface); color: var(--adm-ink); font-size: 11px; font-weight: 500; }
 .deadline.ok { background: linear-gradient(to bottom right, var(--accent-tint), var(--adm-surface-muted)); border-color: var(--accent-border); color: var(--adm-ink); }
 .deadline.ok .deadline-icon { color: var(--accent-primary); }
 .deadline.soon { background: var(--adm-pill-prog-bg); color: var(--adm-pill-prog-ink); border-color: transparent; }
@@ -756,7 +923,15 @@ onBeforeUnmount(() => {
 .office-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .office-top strong { font-size: 13.5px; font-weight: 600; }
 .remarks { margin: 4px 0 0; color: var(--adm-muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.cleared-meta { margin: 4px 0 0; color: var(--adm-muted); font-size: 11.5px; }
 .due { margin: 4px 0 0; color: var(--adm-pill-warn-ink); font-size: 12.5px; font-weight: 600; }
+.skeleton-list { display: grid; gap: 12px; padding: 8px 0; }
+.skeleton-row { display: flex; gap: 12px; align-items: center; }
+.skeleton-dot { width: 22px; height: 22px; border-radius: 50%; background: var(--adm-border-subtle); flex: none; }
+.skeleton-lines { flex: 1; display: grid; gap: 6px; }
+.skeleton-line { height: 10px; border-radius: 999px; background: var(--adm-border-subtle); }
+.skeleton-line.w-40 { width: 40%; }
+.skeleton-line.w-70 { width: 70%; }
 .dot { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; }
 .dot.cleared { background: var(--accent-tint); color: var(--accent-ink); }
 .dot.hold { background: var(--adm-pill-warn-bg); color: var(--adm-pill-warn-ink); }
@@ -770,6 +945,9 @@ onBeforeUnmount(() => {
 .token-label { display: block; margin: 14px 0 6px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--adm-muted); }
 .token { display: flex; gap: 6px; }
 .token input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; font-size: 12px; border: 1px solid var(--adm-border); border-radius: 8px; background: var(--adm-surface-muted); color: var(--adm-ink); }
+.slip-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.verify-preview-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; font-size: 12px; font-weight: 600; color: var(--accent-ink); text-decoration: none; }
+.verify-preview-link:hover { text-decoration: underline; }
 .locked { display: grid; justify-items: center; gap: 6px; padding: 24px 8px; text-align: center; color: var(--adm-muted); }
 .locked strong { color: var(--adm-ink); font-size: 13.5px; }
 .locked p { margin: 0; font-size: 12.5px; }
@@ -794,5 +972,10 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .spin { animation: none; }
   .track span, .widget-track span, .sidebar, .student-shell { transition: none; }
+}
+@media print {
+  .sidebar, .topbar, .status-tabs, .slip-actions, .verify-preview-link, .token, .token-label { display: none !important; }
+  .student-shell { display: block; background: #fff; }
+  .workspace-inset { border: 0; box-shadow: none; }
 }
 </style>
