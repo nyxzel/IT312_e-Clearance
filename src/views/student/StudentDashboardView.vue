@@ -547,13 +547,15 @@ onBeforeUnmount(() => {
           <div class="content-container page">
             <section id="sec-overview" class="page-head admin-stagger" style="--stagger: 0">
               <div class="head-title-row">
-                <h1>My Clearance</h1>
+                <h1 class="screen-only">My Clearance</h1>
+                <h1 class="print-only">DNSC e-Clearance Slip</h1>
                 <span v-if="studentStatus" class="status-chip" :class="{ loa: isLoa }">
                   {{ isLoa ? 'LOA' : studentStatus.toUpperCase() }}
                 </span>
               </div>
               <p>
-                Track your office sign-offs, holds, and holiday-aware deadline.
+                <span class="screen-only">Track your office sign-offs, holds, and holiday-aware deadline. </span>
+                <strong v-if="auth.fullName" class="print-only-inline">{{ auth.fullName }} · </strong>
                 <span class="mono">{{ auth.studentId }}</span>
                 <template v-if="clearance?.program"> · {{ clearance.program }}</template>
                 <template v-if="clearance?.year_level"> · Year {{ clearance.year_level }}</template>
@@ -953,6 +955,7 @@ onBeforeUnmount(() => {
 .locked p { margin: 0; font-size: 12.5px; }
 
 .desktop-only { display: none; }
+.print-only, .print-only-inline { display: none; }
 .btn-label { display: none; }
 @media (min-width: 640px) { .btn-label { display: inline; } }
 @media (max-width: 900px) { .main-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -974,8 +977,33 @@ onBeforeUnmount(() => {
   .track span, .widget-track span, .sidebar, .student-shell { transition: none; }
 }
 @media print {
-  .sidebar, .topbar, .status-tabs, .slip-actions, .verify-preview-link, .token, .token-label { display: none !important; }
-  .student-shell { display: block; background: #fff; }
-  .workspace-inset { border: 0; box-shadow: none; }
+  @page { size: letter; margin: 0.6in; }
+  .sidebar,
+  .topbar,
+  .kpi-grid,
+  .deadline,
+  .info-banner,
+  .alert,
+  .status-tabs,
+  .track,
+  .holdbox,
+  .slip-actions,
+  .verify-preview-link,
+  .token,
+  .token-label,
+  .screen-only {
+    display: none !important;
+  }
+  .print-only { display: block !important; }
+  .print-only-inline { display: inline !important; }
+  .student-shell { display: block; background: #fff; color: #111; }
+  .inset-wrapper { padding: 0; }
+  .workspace-inset { border: 0; box-shadow: none; background: #fff; }
+  .page-content { padding: 0; }
+  .page { gap: 14px; }
+  .main-grid { grid-template-columns: 1fr; gap: 14px; }
+  .panel { border: 1px solid #d4d4d8; padding: 14px 16px; break-inside: avoid; }
+  .qr { min-height: 0; border: 0; padding: 8px 0 0; }
+  .qr img { width: 170px; }
 }
 </style>
